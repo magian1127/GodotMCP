@@ -16,6 +16,19 @@
 - 发布前除 typecheck/build/test/verify，还需真实宿主验证初始入口、connect 后目录自动更新、组变更、重启恢复、截图附件；五宿主 × 版本与混跑矩阵尚未完成。
 
 
+## 兼容修复：DSH 0.2.3-alpha.3（运行时模块解析 + preset 对齐 standard）（0.6.1）
+
+- **现象 A（功能全失）**：升级到 `dsh-v0.2.3-alpha.3` 后，所有 Godot 会话都没有 `mcp__godot__*` 工具，也没有工作流提示词；日志只有一条"解析起点全部失败"。
+- **根因 A**：`src/profile-modules.ts` 只用 `createRequire(<profile>/package.json)` 一个起点解析 `@deepseek-ai/dsh-mcp-client` 与 `@deepseek-ai/schemastery`。0.2.3 的 profile 用 pnpm hoisted 安装，只装用户显式声明的依赖，这两个包都不在 profile 的 node_modules（实测两个返回都是 `NULL`）。`loadMcpClient()` 为 null 时插件按设计"不挂载并降级"，因此不是报错而是静默无工具；同时 `Config` 退化为 `undefined`。
+- **变更 A**：新增 `resolutionBases()`（profile → `$DSH_INSTALL_DIR` → `process.argv[1]`），异步预载与同步兜底都遍历起点，全部失败才报 null 并记一条固定文案；schemastery 缺失也补一条 warn。解析到的文件 URL 与宿主 import 的一致（ESM 同一实例），不会多出一份 mcp-client。
+- **现象 B（静默失效/能力缺口）**：preset 是 0.2.1 时代的 `standard` 副本。0.2.3 的 standard 把子代理配置键改名为 `modelSelection`/`modelDiscovery`（旧 `modelSelectionSettings` 被 Schemastery 原样保留、不报错）、给 `tool-subagent-control` 加了 `interrupt: false`、新增 `tool-cordis`/`tool-document`/`tool-plugin-manager`/`tool-plugin-market` 四行、并把 `customSkillDirs` 指向 `@deepseek-ai/dsh-agent-preset/skills`（`dsh-doc`）。
+- **变更 B**：preset 逐条对齐 standard（含 `order: 1`）；`customSkillDirs` 保留本包目录在前、standard 目录在后。
+- **变更 C**：配置表单同时注册 `plugins.bundle.config`（包名）与 `plugins.row.config`（`<包名>#dsh-godot`）。0.2.3 拆出了行级配置槽，只注册 bundle 槽时"包作为依赖 + 手写行"的部署没有配置入口。
+- **验证状态**：`npm run typecheck` / `npm test`（102 例）/ `npm run verify` 全绿；`node --input-type=module -e` 引用构建产物确认 `loadMcpClient()` 返回 `mcp-client`、`loadSchemastery()` 返回函数（0.6.0 两者都是 `NULL`）。**未执行**：真实 host 会话内的工具可见性、GUI 配置页渲染、preset 的 `!!js` 在 preset 挂载点的 `baseUrl` 取值——见下条。
+- **风险（按 standard 同款写法接受，列入重启验证）**：`customSkillDirs` 两项都用 `!!js ... createRequire(baseUrl).resolve(<包名>/package.json)`。`!!js` 在 Loader 的 `internal/config` 钩子里求值，**表达式抛错会让该行激活失败、整个 preset 变 broken**（模式选择器里没有 Godot），不是"少一个技能目录"。接受理由：第二项与 shipped standard 的表达式逐字相同（同一包、同一求法），第一项是 0.5.0 起就在用的同一写法；本机实测 profile 目录、包目录、patch 文件三种 base 都能解析到两个包。仍未在运行态观察 preset 挂载点的 `baseUrl`，因此重启后必须验证（见「发布前验证」第 9 条）；若要彻底消除该风险，可把整份 `customSkillDirs` 改成单个带 try/catch 的 `!!js` 表达式（失败时降级为少一个目录），代价是偏离 standard 写法。
+- **部署前置（不在本包范围）**：本包必须留在 profile 的 `dsh.profile.bundles`。若只作为依赖 + 手写行存在，`preset-godot` 根本不会被组合进 profile（`--dump-config` 报 `patch: entry "dsh-godot" not found`），此时任何代码修复都不会生效。
+
+
 ## 兼容修复：DSH 0.2.2-rc.1（Godot preset 从模式选择器消失）
 
 - **现象**：升级到 0.2.2-rc.1 后，新建会话的模式选择器里没有 Godot（Host 侧 `preset-godot` 行仍处 active，所以不是声明行丢了）。
@@ -33,6 +46,15 @@
 4. `dsh --profile <p> --dump-config | grep godot`：`dsh-godot` 与 `preset-godot` 行都在组合树中。
 5. （有运行中的 Godot 编辑器时）一次性会话验证挂载链路：插件激活 → 官方 `@deepseek-ai/dsh-mcp-client` 挂到该会话 → 先调用 godot_connect → 宿主目录更新 → 调一个核心只读工具成功 → 截图类工具返回**图片附件**（不再是文本占位）。
 6. 归零构建目录再验：删除/改名源文件后清理 `lib/`、`bin/`、`.tsbuild/` 再 `npm run build`——`tsc` 不清理 `outDir`，已删模块/测试的陈旧产物仍会被 `node --test` 或宿主加载（v0.5 重写时实测）。
+7. 运行时模块解析（0.6.1 起）：在**不含** `@deepseek-ai/*` 的 profile 下引用构建产物，确认 `loadMcpClient()` 非 null、`loadSchemastery()` 为函数：
+
+   ```sh
+   node --input-type=module -e "const m = await import('./lib/profile-modules.js'); console.log(m.loadMcpClient()?.name, typeof m.loadSchemastery())"
+   ```
+
+   只锚 profile 的旧实现在这种 profile 下两者分别为 `undefined`/`object`（解析失败）。
+8. preset 行与 standard 的对照（0.6.1 起）：改 preset 后逐条对照 `packages/bundle/web-app/presets/standard.patch.yml`，由 `npm test` 的 `preset-patch.test.mts` 守护关键行（`modelSelection`/`modelDiscovery`、`interrupt: false`、四行标准能力、双技能目录、`order`）。
+9. **重启后**（由用户执行，代理不自行重启）：模式选择器里有 Godot、`--dump-config` 仍有 `preset-godot`；Godot 会话的技能列表同时含 `godot-*` 与 `dsh-doc`；宿主日志没有 `未能从 profile 解析` 一类 warn。若 Godot 从选择器消失，先查 preset 里两条 `customSkillDirs` 的 `!!js` 是否在 preset 挂载点抛错（抛错 = 整个 preset broken，不是少技能）。
 
 ### 发布阻塞项：tarball 必须自带 skills 快照
 
@@ -60,6 +82,13 @@ npx -y deepseek-harness-godot_unified ...                      # CLI(需要本�
 注意：CLI 未发布独立 bin 包前，`npx` 通道要求先 `npm install -g deepseek-harness-godot_unified`（bin 名 `dsh-godot`）。
 
 ## 版本记录
+
+### 0.6.1（2026-11-28）
+
+- 修复 DSH 0.2.3 下运行时模块解析失败：新增 `resolutionBases()`（profile → `$DSH_INSTALL_DIR` → 进程入口），异步预载与同步兜底都遍历；`src/tests/profile-modules.test.mts` 守护"profile 没有时用安装目录兜底"。
+- Godot preset 逐条对齐 0.2.3 的 shipped `standard`：`modelSelection`/`modelDiscovery`（替换已改名的 `modelSelectionSettings`）、`tool-subagent-control` 的 `interrupt: false`、`tool-cordis`/`tool-document`/`tool-plugin-manager`/`tool-plugin-market`、standard 的 `dsh-doc` 技能目录（本包目录在前）、`order: 1`。
+- 配置表单补注册 `plugins.row.config`（键 `<包名>#dsh-godot`），与 `plugins.bundle.config` 共用同一份表单；`verify-build.mjs` 对两个槽都有产物断言。
+- 测试 94 → 102 例；typecheck/test/verify 全绿。**未做**真实 host 会话与 GUI 验收。
 
 ### 0.1.0（2026-09）
 

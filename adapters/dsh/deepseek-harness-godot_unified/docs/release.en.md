@@ -18,6 +18,18 @@ This section supersedes old behavior in historical records.
 - Reproduced gaps in notification recovery, group replacement/replay, resident schemas, debug/eager switches, and in-flight targets remain. The [daemon README](../../../../plugin/godot-mcp-unified/server-dotnet/README.en.md) owns their status. Green existing tests are not complete release acceptance.
 - Beyond typecheck/build/test/verify, validate initial entry, automatic list expansion after connect, group changes, restart recovery, and image attachments in real hosts. The five-host/version and mixed-version matrices remain incomplete.
 
+## Compatibility fix: DSH 0.2.3-alpha.3 (runtime module resolution + preset aligned with standard) (0.6.1)
+
+- **Symptom A (feature fully inert)**: after upgrading to `dsh-v0.2.3-alpha.3` no Godot session has `mcp__godot__*` tools or the workflow prompt; the log holds a single resolution warning.
+- **Cause A**: `src/profile-modules.ts` resolved `@deepseek-ai/dsh-mcp-client` and `@deepseek-ai/schemastery` from one base, `createRequire(<profile>/package.json)`. DSH 0.2.3 profiles install pnpm-hoisted user dependencies only and contain neither package (measured: both returned `NULL`). A null `loadMcpClient()` takes the designed degradation path, so the failure is silent tool loss rather than an error, and `Config` degraded to `undefined`.
+- **Change A**: `resolutionBases()` (profile → `$DSH_INSTALL_DIR` → `process.argv[1]`); the async preload and the sync fallback both walk it and only report null when every base fails, with fixed prose plus a schemastery warning. The resolved file URL matches what the host imports (same ESM instance), so no second mcp-client copy appears.
+- **Symptom B (silent loss / capability gaps)**: the preset was a 0.2.1-era copy of `standard`. The 0.2.3 standard renames the subagent keys to `modelSelection`/`modelDiscovery` (Schemastery keeps the old key silently), adds `interrupt: false` to `tool-subagent-control`, adds `tool-cordis`/`tool-document`/`tool-plugin-manager`/`tool-plugin-market`, and points `customSkillDirs` at `@deepseek-ai/dsh-agent-preset/skills` (`dsh-doc`).
+- **Change B**: the preset now matches standard row by row (including `order: 1`); `customSkillDirs` keeps this package's directory first and standard's second.
+- **Change C**: the config form registers both `plugins.bundle.config` (package name) and `plugins.row.config` (`<package>#dsh-godot`). 0.2.3 split off the row-level slot, so a dependency-plus-hand-written-row install had no configuration entry at all.
+- **Validation**: `npm run typecheck` / `npm test` (102 cases) / `npm run verify` green; importing the built `lib/profile-modules.js` yields `mcp-client` and a function (0.6.0 returned `NULL`/`NULL`). **Not executed**: tool visibility in a live host session, GUI form rendering, and the preset mount point's `baseUrl` value for the `!!js` expressions.
+- **Accepted risk (standard-style expressions; verify after restart)**: both `customSkillDirs` entries use `!!js ... createRequire(baseUrl).resolve(<package>/package.json)`. `!!js` is evaluated in the Loader's `internal/config` hook, so **a throwing expression fails that row and breaks the whole preset** (Godot disappears from the mode picker) rather than merely dropping a skill directory. Accepted because the second expression is byte-identical to the shipped standard's and the first has shipped since 0.5.0; locally, the profile directory, the package directory, and the patch file all resolve both packages. The preset mount point's `baseUrl` was still not observed live, so the restart check in the Chinese release checklist (item 9) must confirm it. To remove the risk entirely, replace the whole `customSkillDirs` value with one `!!js` expression that try/catches each package and degrades to fewer entries — at the cost of diverging from standard's shape.
+- **Deployment prerequisite (outside this package)**: the package must stay in the profile's `dsh.profile.bundles`. As a plain dependency plus a hand-written row, `preset-godot` is never composed (`--dump-config` reports `patch: entry "dsh-godot" not found`) and no code fix can take effect.
+
 ## Compatibility fix: DSH 0.2.2-rc.1 (Godot preset vanished from the mode picker)
 
 - **Symptom**: after upgrading to 0.2.2-rc.1 the mode picker offers no Godot for a new session, while the Host still reports the `preset-godot` row as active — so the declaration itself was not lost.
@@ -31,6 +43,8 @@ This section supersedes old behavior in historical records.
 Run the package’s typecheck, build, test, and verify scripts. Inspect npm pack contents: skills/ is a development junction and must be materialized/snapshotted for distribution, while lib/, bin/, client bundle and declared patch must exist. Keep official DSH runtime modules external and honor engines.dsh.
 
 Use CLI status and --dump-config for installation/composition; separate those from real editor calls and GUI behavior. Do not restart a running shared DSH host as a release check.
+
+Since 0.6.1, also verify runtime module resolution against a profile that carries no `@deepseek-ai/*` runtime packages: importing the built `lib/profile-modules.js` must yield a non-null `loadMcpClient()` and a function `loadSchemastery()`. A single-base implementation returns null there.
 
 ## Historical records
 

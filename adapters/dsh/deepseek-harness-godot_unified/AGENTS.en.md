@@ -20,7 +20,7 @@ With the default `transportMode=auto` the adapter connects straight to the daemo
 1. Preserve shared DSH workspace boundaries: do not restart dsh web, create substitute servers, or edit the DSH checkout. Use this CLI or dsh plugin for profile/patch operations.
 2. Use placeholders rather than local absolute paths in tracked documentation.
 3. Preserve user content outside managed patch blocks. Comment-only remnants become valid [].
-4. Do not add official @deepseek-ai runtime modules as dependencies/peerDependencies. Resolve them from the active profile using profile-modules.ts; retain duck-typed interfaces.
+4. Do not add official @deepseek-ai runtime modules as dependencies/peerDependencies. Resolve them through profile-modules.ts; retain duck-typed interfaces. Resolution uses **several bases** (profile → `$DSH_INSTALL_DIR` → process entry): a 0.2.3 profile carries no such runtime package, so anchoring the profile alone keeps `loadMcpClient()` null and silently leaves every session without tools.
 5. Use the official MCP client. If unavailable, skip mounting and log a fixed diagnostic; do not implement a replacement.
 6. Catch session-creation failures. Warn and skip with failOnStartupError:false; readiness grace is bounded.
 7. Bookkeep mounts by session ID, not Agent object reference.

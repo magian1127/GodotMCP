@@ -13,7 +13,7 @@
 | src/mcp-mount.ts | shim/历史 JS 启动方案、stdio 与 streamable-http 两种官方 Config、身份键、errorName |
 | src/injection.ts | 设置解析、preset/注入判断、工具名前缀、传输/键作用域枚举 |
 | src/section-text.ts | 双语模型工作流，不维护工具表 |
-| src/profile-modules.ts | 从当前 profile 解析 schemastery 与官方 mcp-client |
+| src/profile-modules.ts | 多起点解析 schemastery 与官方 mcp-client(profile → `$DSH_INSTALL_DIR` → 进程入口) |
 | src/path-store.ts | paths.json 持久化、mtime 重读；项目数据结构保留兼容 |
 | src/path-settings-route.ts | serverDist 读写 API，旧 projects 输入被忽略 |
 | src/client/ | 插件页配置表单与同源 fetch |
@@ -41,6 +41,8 @@ lib/、bin/、.tsbuild/ 是忽略的构建产物。npm run build 依次构建 ho
 
 profile 模块通过 require.resolve、exports 的 import 入口与 TLA 异步预载；避免在宿主 hooks 尚未加载完整时同步 require(esm)。官方模块不加入 dependencies/peerDependencies。挂载前用官方 Config 自校验，诊断只记录 error.name；不回显配置或异常 message。
 
+**解析起点是三个，不是只有 profile**（`resolutionBases`，0.6.1）：profile → `$DSH_INSTALL_DIR` → `process.argv[1]`，第一个能解析的起点胜出，异步预载与同步兜底都遍历。DSH 0.2.3 的 profile 用 pnpm hoisted 安装，只装用户显式依赖，实测 `@deepseek-ai/dsh-mcp-client` 与 `@deepseek-ai/schemastery` 都不在其中——只锚 profile 会让 `loadMcpClient()` 恒为 null（所有会话静默无工具）且 `Config` 退化为 undefined。解析到的文件 URL 与宿主自己 import 的一致（ESM 缓存同一实例），因此不会出现"两份 mcp-client 抢同一 serverName"的假冲突。`src/tests/profile-modules.test.mts` 用临时 profile（故意不装 mcp-client）+ 临时安装目录守护这条兜底。
+
 ## 路径设置与配置页
 
 GET/POST 合并在一个 webServer.register 路由，handler 按方法分支；宿主路由按 path 注册，分开注册会互相覆盖。GET 返回 serverDist 与空项目字段，POST 只持久化 serverDist 并清空旧 projects。PathStore、路由及兼容类型仍在，项目映射是停用而非源文件全部删除。
@@ -48,6 +50,8 @@ GET/POST 合并在一个 webServer.register 路由，handler 按方法分支；�
 路由使用回环 peer、Host、Origin、sec-fetch-site 围栏，返回 405/413/400/固定 500；请求体上限 8MiB。装配使用 ctx.inject(['webServer'])，缺席时返回 undefined。teardown 经 ctx.effect 可逆。兜底 serverDist 使用 getter 读取更新后的 current，已不再是挂载时快照。
 
 client 为经典脚本 lib/client.js，源码用 React.createElement，不引入本地 React 运行时。tsdown 不打包 react，宿主模块表供应。fiber exports.inject 是 slots、locale、configForms；dsh.client.inject 的包级依赖是另一层，保持空。配置表单注册回调返回清理句柄，避免 HMR/epoch 变化泄漏注册。草稿统一在保存时 POST；读取失败显示在表单中。
+
+配置表单注册到**两个** keyed 槽，共用同一个 `ConfigPage` 与 `configForms.get('dsh-godot')`：`plugins.bundle.config`（键 = 包名，0.2.3 起只传 `view:'page'`）与 `plugins.row.config`（键 = `<包名>#<行 id>`，0.2.3 新增的行级入口）。只注册 bundle 槽时，本包若仅作为依赖 + 手写行安装（没有 bundle 详情页）就完全没有配置入口。`verify-build.mjs` 对两个槽都有产物断言。
 
 ## CLI 与 preset
 
@@ -63,6 +67,19 @@ preset 由 bundle 的 @deepseek-ai/dsh-agent-preset 声明；旧 .agent-presets 
 - subagent 不使用 backgroundMode/enableRunInBackground；现在以 activation 与父级完成通知交付。
 - agent-instructions 不再有 dshHome 覆盖，skill-filesystem 的自有目录设置仍存在。
 - 本包不调用 ctx.skills；技能由 filesystem provider 读取，不引入新 provider。
+
+DSH 0.2.3 对齐（0.6.1，逐条对照 `packages/bundle/web-app/presets/standard.patch.yml`，**不要再凭记忆补行**）：
+
+- `tool-subagent` 用 `modelSelection: true` + `modelDiscovery: true`；旧的 `modelSelectionSettings` 已被改名，Schemastery 不拒绝未知键，残留只会让子代理模型选择**静默失效**（`src/tests/preset-patch.test.mts` 有反向断言）。
+- `tool-subagent-control` 显式 `interrupt: false`（其 Config 默认 true，不写就多一个 `interrupt_agent` 工具）。
+- `customSkillDirs` 是一段 `!!js` 返回的数组：本包 skills 在前，standard 的 `@deepseek-ai/dsh-agent-preset/skills`（内含 `dsh-doc`）在后——preset 用的是自己这一行而不是叠加，少一项就换掉了 standard 的技能集。
+  两项的**解析起点不同**：bundle patch 的 `baseUrl` 是 bundle 目录，本包可以自引用；
+  `@deepseek-ai/dsh-agent-preset` 是宿主管线包，从 bundle 目录 / profile 都解析不到
+  （2026-11-28 实测 MODULE_NOT_FOUND），必须从 `DSH_INSTALL_DIR` 或宿主进程入口
+  `process.argv[1]` 兜底。整段必须 try/catch：`!!js` 抛错会让整行激活失败、preset broken。
+- 补齐 standard 的四行：`tool-cordis`、`tool-document`、`tool-plugin-manager`（`disabled: !!js "!ctx.get('profileContext')"`）、`tool-plugin-market`（`disabled: true`）。
+- `config.order: 1`，与 standard 同档。
+- 判定标准不变：任一行 `name` 在当前 runtime 解析失败 → 整个 preset broken → 模式选择器里没有 Godot。`--dump-config` 只验组合、不激活插件，查不出这类 broken。行内 `!!js` 抛错也是同一后果（`internal/config` 求值失败 → 该行激活失败），因此 `customSkillDirs` 的包路径解析属于"改错就没有 Godot"的高危点；`src/tests/preset-patch.test.mts` 锁住兜底写法。
 
 桌面开发 link 应在应用未运行时执行；profile 的依赖与 bundles 指向本包后按其包管理流程物化。长跑 DSH web 的构建热更新按专门工作流处理，不擅自重启或起替代服务。
 

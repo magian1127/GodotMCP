@@ -8,6 +8,8 @@ DSH 范围为 `>=0.2.0-rc.2 <0.3.0-0`，加载器用 engines.dsh 判定并包含
 
 默认按 Agent 作用域挂载官方 mcp-client：Godot preset 在 agent/created 或空白会话切预设时挂载；切走预设、销毁会话或卸载插件时回收。首轮之后 DSH 不允许换预设。其它会话没有连接和工具。子代理继承 preset，各有连接。
 
+本包不把 DSH 运行时模块写进依赖：`@deepseek-ai/dsh-mcp-client` 与 `@deepseek-ai/schemastery` 在插件加载时按**三个解析起点**依次查找——当前 profile → `$DSH_INSTALL_DIR` → 宿主进程入口。DSH 0.2.3 的 profile 用 pnpm hoisted 安装，只装用户显式声明的依赖，**不含**这些 `@deepseek-ai/*` 运行时包；只锚 profile 的旧实现因此解析失败，表现是"所有 Godot 会话都没有工具，日志只有一条解析失败 warn"。起点全部失败时插件照常加载，但不挂 MCP、也不声明 Config（设置页按无 schema 处理）。
+
 **两条传输**（`transportMode`）：
 
 - `auto`（默认）/`http`：直连 `godot-mcp-daemon` 的 `streamable-http` 面（`http://127.0.0.1:6590/`）。每会话**不再 spawn shim 子进程**，全机只有 daemon 一个服务；子代理同样只是多一条 HTTP 连接。端点准备失败（端口不通、没有 token、daemon 为不支持 2026-07-28 的旧版本）时自动回退 stdio；`http` 强制模式回退时记一条 warn。
@@ -48,6 +50,8 @@ include_schemas=true 对部分常驻组工具只返回名称；读取激活后�
 
 挂载身份键统一由 `mountConfigKey` 生成：stdio 分支含入口/参数/env/cwd/超时，http 分支含 url/headers/超时；两条传输前缀不同，**切换传输、token 轮换、会话键作用域变化、改超时都会重挂**。页面能保存某值不等于既有连接已经应用它。
 
+设置页入口在插件页：本包作为 bundle 安装时在包详情页（槽位 `plugins.bundle.config`，键为包名）；只作为依赖 + 一行手写行安装时在行配置页（槽位 `plugins.row.config`，键为 `<包名>#dsh-godot`）。两处打开的是同一份表单，字段与保存语义完全一致。
+
 默认预算：宿主 240 秒 > shim tools/call 210 秒 > daemon 长工具单次 wire 180 秒；普通 daemon 工具 30 秒。组合工具按段预算，不保证整体 180 秒完成。超时/传输不确定时先查询状态，不直接重提变更。
 
 server instructions 会进入宿主提示词，当前说明先连接再展开。prompts 模板不支持。截图在宿主图片能力可用时投影成附件，无法投影时显示诊断；无头模式不能作为视觉验收。
@@ -78,8 +82,9 @@ CLI install 仍需 --project 校验存在 project.godot；只持久化 serverDis
 | 超时设置保存但旧值仍生效 | 确认已重挂（改超时在身份键里）；仍不生效时新建会话 |
 | 新会话继承了上一个会话展开的工具面 | `sessionKeyScope=project` 的预期行为；改回 `session` 改为每会话独立 |
 | 目录里无场景写工具 | 检查 scene_edit 是否激活，再看版本/只读限制 |
-| 模式选择器没有 Godot | 核对 bundle patch 的 preset-godot 声明；旧 .agent-presets 目录不再读取。声明行仍在且 active 时，查 preset 内每一行 name 能否在当前 runtime 解析——任一行失效（如 0.2.2-rc.1 移除的 `dsh-tool-subagent-control/list-agents` 子路径）会让整个 preset broken，客户端只列健康 preset。改完 patch 需重启应用或重载该 bundle |
+| 模式选择器没有 Godot | 核对 bundle patch 的 preset-godot 声明；旧 .agent-presets 目录不再读取。声明行仍在且 active 时，查 preset 内每一行 name 能否在当前 runtime 解析——任一行失效（如 0.2.2-rc.1 移除的 `dsh-tool-subagent-control/list-agents` 子路径）会让整个 preset broken，客户端只列健康 preset。行内 `!!js` 表达式抛错同理（求值失败 = 该行激活失败 = preset broken），重点查 `customSkillDirs` 的包路径解析：本包可自引用，宿主管线包必须从 `DSH_INSTALL_DIR` / 宿主进程入口兜底并 try/catch。改完 patch 需重启应用或重载该 bundle |
 | 同名 serverName 冲突/无法加载官方 client | 核对当前 profile 官方模块和挂载作用域；只记录错误类型，不回显配置 |
+| 所有会话都没有 `mcp__godot__*`，日志只有一条"解析起点全部失败" | 插件没拿到宿主运行时模块（profile / `$DSH_INSTALL_DIR` / 进程入口都没解析到 `@deepseek-ai/dsh-mcp-client`），因此完全不挂 MCP。profile 本身不含 `@deepseek-ai/*` 是正常的；核对 DSH 版本与安装方式，必要时升级本包（0.6.1 起有多起点兜底） |
 
 ## 数据边界
 

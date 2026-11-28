@@ -15,6 +15,13 @@
 # $DSH_HOME/.agent-presets/<id>/ 目录,preset 只能经 bundle patch 声明行注册)。
 # 0.2.2-rc.1 适配:`@deepseek-ai/dsh-tool-subagent-control` 的 `./list-agents`
 # 子路径导出被移除,preset 里对应的行已删除(list_agents 工具由主入口提供)。
+# 0.2.3-alpha.2 适配(0.6.1):preset 逐条对齐 shipped `standard`
+# (packages/bundle/web-app/presets/standard.patch.yml)——`modelSelectionSettings`
+# 更名为 `modelSelection`+`modelDiscovery`(旧键被 Schemastery 原样保留、不报错,
+# 只是子代理模型选择彻底失效),`tool-subagent-control` 补 `interrupt: false`,
+# 补 `tool-cordis`/`tool-document`/`tool-plugin-manager`/`tool-plugin-market` 四行,
+# 并保留 standard 自带的 `dsh-doc` 技能目录。对照时以该 patch 的当前内容为准,
+# 不要凭旧版本的记忆补行。
 # 判定标准不变——preset 的每一行 name 必须是当前 runtime 里可解析的模块,
 # 任一行解析失败都会让整个 preset 变 broken 并从模式选择器消失(不是少一个工具)。
 # 迁移自 legacy 目录:config.name/description 取自原 preset.yml,plugins 逐字
@@ -32,6 +39,8 @@
         id: godot
         name: Godot
         description: Godot MCP 工具与工作流提示词（引擎桥接、按需工具组）。
+        # 与 shipped standard 同档(order: 1),让模式选择器里 Godot 紧随默认模式。
+        order: 1
         plugins:
           # 该 preset 继承 shipped `standard` 的全部能力;发布服务(inject)的行
           # 必须落在带 isolate realm 的 group 内,否则与第二个 preset 冲突。
@@ -68,11 +77,22 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           # Godot 工作流技能随本 preset 提供:skills/ 是指向上游的 junction,
           # 从本包 realpath 解析(不依赖 preset 目录,patch 内亦无机器路径)。
+          # 第二项是 shipped standard 自带的技能目录(内含 `dsh-doc`):preset 用的是
+          # 自己这一行而不是叠加,**不写就等于把 standard 的技能集换掉**,Godot 会话
+          # 会失去 dsh-doc。
+          #
+          # 注意两项的解析起点不同:本包可以自引用(baseUrl 就能解析);但
+          # `@deepseek-ai/dsh-agent-preset` 是宿主管线包,不在本包/档位的
+          # node_modules 里——`!!js` 在 bundle patch 里以 **bundle 目录**为 baseUrl,
+          # 直接 `createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/...')`
+          # 会 MODULE_NOT_FOUND,而 `!!js` 抛错会让整行激活失败、整个 preset 变 broken
+          # (模式选择器里没有 Godot,不是少一个技能)。因此用一段带 try/catch 的
+          # `!!js`:先取本包 skills,再从 DSH 安装目录 / 宿主进程入口兜底解析宿主管线包;
+          # 都解析不到时只少一个技能目录,绝不抛错。
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
-              customSkillDirs:
-                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('deepseek-harness-godot_unified/package.json')), 'skills')"
+              customSkillDirs: !!js "(() => { const createRequire = process.getBuiltinModule('node:module').createRequire; const { dirname, join } = process.getBuiltinModule('node:path'); const dirs = []; try { dirs.push(join(dirname(createRequire(baseUrl).resolve('deepseek-harness-godot_unified/package.json')), 'skills')) } catch {} const bases = [process.env.DSH_INSTALL_DIR ? join(process.env.DSH_INSTALL_DIR, 'package.json') : '', process.argv[1]]; for (let i = 0; i < bases.length; i += 1) { const base = bases[i]; if (!base) continue; try { dirs.push(join(dirname(createRequire(base).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')); break } catch {} } return dirs })()"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -89,7 +109,7 @@
                 name: '@deepseek-ai/dsh-plan-mode'
                 config:
                   section: |
-                        You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+                        You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
 
                         Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
 
@@ -125,6 +145,10 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
+                # 与 standard 一致:不注册 interrupt_agent(该 Config 默认 true,
+                # 不写会让 Godot 会话比其它模式多一个中断工具)。
+                config:
+                  interrupt: false
               # 0.2.2-rc.1 移除了 @deepseek-ai/dsh-tool-subagent-control 的
               # `./list-agents` 子路径导出（list_agents 工具已并入主入口；该包
               # exports 现在只剩 "."、"./src/*"、"./package.json"、"./locale/*.json"）。
@@ -136,7 +160,11 @@
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  # 0.2.3 的键名(standard 同款):modelSelection 提供模型参数,
+                  # modelDiscovery 提供模型清单。旧的 modelSelectionSettings 已被
+                  # 改名,Schemastery 不拒绝未知键 → 保留旧键是**无声失效**,不是报错。
+                  modelSelection: true
+                  modelDiscovery: true
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -184,5 +212,19 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          # 以下四行是 shipped standard 在 0.2.3 已带、本 preset 之前漏掉的能力
+          # (Cordis 工具面、文档工具、插件管理/市场工具)。逐条抄自
+          # packages/bundle/web-app/presets/standard.patch.yml,含 disabled 表达式;
+          # 抄错/少写不会报错,只会让 Godot 会话比其它模式少工具。
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: !!js "!ctx.get('profileContext')"
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true

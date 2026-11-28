@@ -13,7 +13,7 @@ This is a regular directory in the GodotMCP repository, sharing Git history. Onl
 | src/mcp-mount.ts | Shim/historical JS launch plans, stdio and streamable-http Configs, identity key, errorName |
 | src/injection.ts | Settings, preset/injection decisions, prefixes, transport/key-scope enums |
 | src/section-text.ts | Bilingual workflow prose, no tool table |
-| src/profile-modules.ts | Resolve schemastery and official client from current profile |
+| src/profile-modules.ts | Resolve schemastery and the official client through multiple bases (profile → `$DSH_INSTALL_DIR` → process entry) |
 | src/path-store.ts | paths.json persistence/mtime reload; compatible project shapes |
 | src/path-settings-route.ts | serverDist API; ignored project input |
 | src/client/ | Config form and same-origin fetch |
@@ -41,6 +41,8 @@ lib/, bin/, .tsbuild/ are ignored outputs. Build runs host, CLI, tests, client. 
 
 Profile modules use require.resolve, exports import entry, TLA preloading. Avoid synchronous require(esm) during incomplete host hooks. Do not add official modules as dependencies/peerDependencies. Validate with official Config before mounting; log error.name without configuration or exception messages.
 
+**Resolution has three bases, not just the profile** (`resolutionBases`, 0.6.1): profile → `$DSH_INSTALL_DIR` → `process.argv[1]`; the first base that resolves wins, and both the async preload and the sync fallback walk them. DSH 0.2.3 profiles install pnpm-hoisted user dependencies only; measured here, `@deepseek-ai/dsh-mcp-client` and `@deepseek-ai/schemastery` are absent, so anchoring the profile alone kept `loadMcpClient()` at null (every session silently tool-less) and degraded `Config` to undefined. The resolved file URL matches what the host imports (same ESM instance), so two mcp-client copies cannot contend for one `serverName`. `src/tests/profile-modules.test.mts` guards this with a temporary profile (deliberately without the client) plus a temporary install dir.
+
 ## Routes and client
 
 Register GET/POST together because webServer routes by path, then branch on method. GET returns serverDist with empty project fields; POST persists serverDist and clears projects. PathStore, routes, compatible types remain: mapping is retired, not every source file deleted.
@@ -48,6 +50,8 @@ Register GET/POST together because webServer routes by path, then branch on meth
 Use loopback peer, Host, Origin, sec-fetch-site checks; responses 405/413/400/fixed 500; body limit 8MiB. Inject webServer, returning undefined when absent. Teardown is reversible through ctx.effect. A getter supplies current fallback serverDist rather than a mount-time snapshot.
 
 Client output is classic lib/client.js. Source uses React.createElement with host-provided React; tsdown excludes react. Fiber exports.inject contains slots/locale/configForms; package-level dsh.client.inject is separate and empty. Config registration callbacks return disposers to prevent HMR/epoch leaks. POST only on Save; expose read errors in the form.
+
+The config form registers into **two** keyed slots sharing one `ConfigPage` and `configForms.get('dsh-godot')`: `plugins.bundle.config` (keyed by package name; 0.2.3 passes `view:'page'` only) and `plugins.row.config` (keyed `<package>#<row id>`, the row-level entry added in 0.2.3). With only the bundle slot, a package installed as a plain dependency plus a hand-written row has no bundle detail page and therefore no configuration entry at all. `verify-build.mjs` asserts both slots in the built bundle.
 
 ## CLI and preset
 
@@ -63,6 +67,16 @@ The bundle declares @deepseek-ai/dsh-agent-preset; legacy .agent-presets is igno
 - No backgroundMode/enableRunInBackground; subagents use activation and parent completion notifications.
 - No agent-instructions dshHome override; skill-filesystem still has its own directory settings.
 - No ctx.skills calls or new skill provider; the filesystem provider reads skills.
+
+DSH 0.2.3 alignment (0.6.1, checked row by row against `packages/bundle/web-app/presets/standard.patch.yml`; **do not reconstruct rows from memory**):
+
+- `tool-subagent` uses `modelSelection: true` + `modelDiscovery: true`; the old `modelSelectionSettings` was renamed and Schemastery keeps unknown keys, so a leftover silently disables subagent model selection (`src/tests/preset-patch.test.mts` asserts the old key is gone).
+- `tool-subagent-control` sets `interrupt: false` explicitly (its Config defaults to true, otherwise the session also exposes `interrupt_agent`).
+- `customSkillDirs` is one `!!js` expression returning an array: this package's skills first, then standard's `@deepseek-ai/dsh-agent-preset/skills` (which carries `dsh-doc`). The preset uses its own row rather than stacking, so a missing entry replaces standard's skill set.
+  The two paths resolve from different bases: a bundle patch's `baseUrl` is the bundle directory, so this package can self-reference; `@deepseek-ai/dsh-agent-preset` is a host pipeline package that neither the bundle directory nor the profile can resolve (MODULE_NOT_FOUND, measured 2026-11-28), so it must fall back to `DSH_INSTALL_DIR` or the host entry `process.argv[1]`. The whole expression must catch: a throwing `!!js` fails the row and breaks the preset.
+- Four standard rows are present: `tool-cordis`, `tool-document`, `tool-plugin-manager` (`disabled: !!js "!ctx.get('profileContext')"`), `tool-plugin-market` (`disabled: true`).
+- `config.order: 1`, matching standard.
+- The rule stands: one unresolvable row `name` marks the whole preset broken, so the mode selector drops Godot. `--dump-config` validates composition only and cannot detect this. A throwing row-level `!!js` has the same consequence (evaluation failure in `internal/config` fails the row), which makes the `customSkillDirs` package paths a high-risk edit; `src/tests/preset-patch.test.mts` pins the fallback form.
 
 Perform desktop link development installation while the app is stopped, then materialize profile dependencies/bundles through its package manager. Use the dedicated hot-reload workflow for long-running web hosts; do not restart or create a substitute server without authorization.
 

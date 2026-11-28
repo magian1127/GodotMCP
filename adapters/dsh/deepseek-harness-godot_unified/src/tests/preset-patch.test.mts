@@ -119,3 +119,71 @@ test('customSkillDirs 从本包 realpath 解析 skills(不得回退 preset 目�
   // 禁止回到 legacy preset 目录的相对解析(该目录已不被 DSH 读取)。
   assert.ok(!row.includes("new URL('skills/', baseUrl)"), '不得使用 preset 目录相对解析')
 })
+
+test('customSkillDirs 保留 shipped standard 的技能目录(dsh-doc,0.2.3)', () => {
+  // preset 用的是自己的 skill-filesystem 行,不是叠加:只写本包目录会把 standard 的
+  // 技能集换掉(实测 standard 的 customSkillDirs 指向 @deepseek-ai/dsh-agent-preset
+  // 包内 skills,里面是 dsh-doc)。两个目录都必须在场,且本包目录在前。
+  const row = presetRowText()
+  const own = row.indexOf(`createRequire(baseUrl).resolve('${PKG}/package.json')`)
+  const upstream = row.indexOf("resolve('@deepseek-ai/dsh-agent-preset/package.json')")
+  assert.notEqual(own, -1, '本包 skills 目录在场')
+  assert.notEqual(upstream, -1, 'standard 的 dsh-doc 技能目录在场')
+  assert.ok(own < upstream, '本包目录排在 standard 目录之前')
+  // bundle patch 的 baseUrl 是**本包目录**:它能自引用本包,但解析不到宿主管线包。
+  // 因此 dsh-doc 目录必须从 DSH 安装目录 / 宿主进程入口兜底解析,且整段包 try/catch
+  // ——`!!js` 抛错会让整行激活失败、整个 preset 变 broken。
+  assert.ok(row.includes('process.env.DSH_INSTALL_DIR'), '宿主安装目录兜底在场')
+  assert.ok(row.includes('process.argv[1]'), '宿主进程入口兜底在场')
+  assert.ok(/catch\s*\{/.test(row), '兜底解析必须吞掉解析失败')
+  assert.ok(!row.includes("createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')"),
+    '不得再从 bundle baseUrl 解析宿主管线包(会 MODULE_NOT_FOUND 并打挂整个 preset)')
+})
+
+test('preset 使用 0.2.3 的 modelSelection/modelDiscovery,不残留旧键(0.6.1)', () => {
+  // 0.2.3 的 tool-subagent Config 是 modelSelection / modelDiscovery
+  // (packages/subagent/tool-subagent/src/index.ts)。旧键 modelSelectionSettings 被
+  // Schemastery 原样保留、不报错,所以残留 = 子代理模型选择彻底失效且无日志。
+  const row = presetRowText().split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
+  assert.ok(row.includes('modelSelection: true'), 'modelSelection 在场')
+  assert.ok(row.includes('modelDiscovery: true'), 'modelDiscovery 在场')
+  assert.ok(!row.includes('modelSelectionSettings'), '不得残留已改名的 modelSelectionSettings')
+})
+
+test('preset 的 tool-subagent-control 关闭 interrupt(与 standard 一致)', () => {
+  // 该 Config 的 interrupt 默认 true(packages/subagent/tool-subagent-control/src/index.ts),
+  // 不写会让 Godot 会话比其它模式多暴露 interrupt_agent;standard 显式关掉。
+  const lines = presetRowText().split('\n').filter(line => !/^\s*#/.test(line) && line.trim() !== '')
+  const start = lines.findIndex(line => line.trim() === '- id: tool-subagent-control')
+  assert.notEqual(start, -1, 'tool-subagent-control 行在场')
+  const block: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (/^\s*- id: /.test(line)) break
+    block.push(line.trim())
+  }
+  assert.ok(block.includes('interrupt: false'), 'interrupt: false 在场')
+})
+
+test('preset 补齐 shipped standard 在 0.2.3 新增的能力行', () => {
+  // 逐条对照 packages/bundle/web-app/presets/standard.patch.yml;少了不报错,
+  // 只是 Godot 会话比其它模式少工具(静默能力缺口),所以用测试锁住。
+  const row = presetRowText()
+  for (const required of [
+    ["- id: tool-cordis", "name: '@deepseek-ai/dsh-tool-cordis'"],
+    ["- id: tool-document", "name: '@deepseek-ai/dsh-tool-document'"],
+    ["- id: tool-plugin-manager", "name: '@deepseek-ai/dsh-plugin-manager/tools'"],
+    ["- id: tool-plugin-market", "name: '@deepseek-ai/dsh-plugin-market/tools'"],
+  ] as const) {
+    assert.ok(row.includes(required[0]), `${required[0]} 行 id 在场`)
+    assert.ok(row.includes(required[1]), `${required[1]} 模块名在场`)
+  }
+  // 两行 disabled 表达式必须与 standard 逐字一致:manager 只在有 profileContext 时启用,
+  // market 恒关。写错会让工具在错误的部署里出现/消失。
+  assert.ok(row.includes(`disabled: !!js "!ctx.get('profileContext')"`), 'tool-plugin-manager 的 profileContext 门禁在场')
+  assert.match(row, /- id: tool-plugin-market\n\s+name: .+\n\s+disabled: true/, 'tool-plugin-market 恒禁用')
+})
+
+test('preset 声明 order,与 standard 同档(选择器排序稳定)', () => {
+  const row = presetRowText()
+  assert.match(row, /^\s+order: 1\s*$/m, 'config.order 为 1')
+})

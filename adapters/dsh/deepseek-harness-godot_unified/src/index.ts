@@ -213,9 +213,17 @@ export function apply(ctx: HostContext, config: Record<string, unknown> = {}): v
   const promptService: SystemPromptService | undefined = systemPrompt ?? undefined
 
   // 宿主自带的 MCP 客户端(插件本体)。拿不到就整体降级为"不挂载"——绝不自建一份。
+  // 解析起点见 profile-modules.ts 的 resolutionBases(profile → DSH_INSTALL_DIR → 进程入口);
+  // 只有三者**全部**失败才走到这里(DSH 0.2.3 的 profile 不含 DSH 运行时模块,单锚 profile
+  // 曾经让本函数恒为 null,表现为"所有 Godot 会话都没有工具,只有一条 warn")。
   const mcpClient = loadMcpClient()
   if (mcpClient === null || mcpClient === undefined) {
-    warn(`[${PKG}] 未能从 profile 解析到 @deepseek-ai/dsh-mcp-client:Godot MCP 不会挂载,工具不会出现`)
+    warn(`[${PKG}] 解析起点全部失败(profile / DSH_INSTALL_DIR / 进程入口):拿不到 @deepseek-ai/dsh-mcp-client,Godot MCP 不会挂载,工具不会出现`)
+  }
+  // schemastery 同样走多起点解析。缺失不致命(宿主跳过 schema,config 以普通值传入),
+  // 但设置页字段会退化为"无 schema"、改动按整行重挂生效,所以值得一条可归因的日志。
+  if (Config === undefined) {
+    warn(`[${PKG}] 解析起点全部失败(profile / DSH_INSTALL_DIR / 进程入口):拿不到 @deepseek-ai/schemastery,插件未声明 Config(设置页无 schema,改动按重挂生效)`)
   }
 
   let current: GodotSettings = resolveSettings(readSettingsSnapshot())

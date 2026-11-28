@@ -40,6 +40,7 @@ check('window.__ModuleLoader__.load 头', clientText.includes('window.__ModuleLo
 check('包 id', /id:\s*['"]deepseek-harness-godot_unified['"]/.test(clientText))
 check("fiber 注入声明含 slots 与 configForms", /(?:const|var|let)\s+inject\s*=\s*\[[^\]]*["']slots["'][^\]]*\]/.test(clientText) && /["']configForms["']/.test(clientText) && /exports\.inject\s*=\s*inject/.test(clientText))
 check('注册插件页配置表单(plugins.bundle.config,键为包名)', clientText.includes('plugins.bundle.config') && /BUNDLE_PACKAGE_NAME\s*=\s*["']deepseek-harness-godot_unified["']/.test(clientText))
+check('同时注册行级配置槽(plugins.row.config,键为 包名#行 id)', clientText.includes('plugins.row.config') && clientText.includes('ROW_CONFIG_KEY'))
 check('路径设置路由前缀为 /godot-config/api/path-settings', clientText.includes('/godot-config/api/path-settings'))
 check('未残留工作台槽位/路由(conversation.view、/godot-workbench)', !clientText.includes('conversation.view') && !clientText.includes('/godot-workbench'))
 check('未打包 react(外部 require)', !clientText.includes('node_modules/react'))

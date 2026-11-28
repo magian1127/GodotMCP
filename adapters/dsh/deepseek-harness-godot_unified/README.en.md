@@ -14,6 +14,8 @@ Connect Godot MCP Unified to DSH. This adapter selects which sessions mount whic
 - injectLegacyMode mounts one host-level shared connection. All sessions share its key, target, and groups; this mode has no per-session isolation. On the direct path it is a single host HTTP connection with no child process.
 - **Session key scope** (`sessionKeyScope`): the default `session` derives the key from the DSH session id — a new session always starts with one tool (godot_connect), sessions stay independent, and reconnecting the same session keeps its activated tool face. `project` derives the key from cwd, so sessions of one project share the default target and groups and a **new session inherits an already-expanded tool face** (measured: a new connection on the same key listed 11 tools immediately).
 - The host defaults to **240000ms**, configured by toolCallTimeoutMs; shim defaults to 210 seconds, daemon long single-wire operations to 180 seconds. The timeout participates in the mount identity key, so changing it remounts; prompt switches update text only.
+- **Host runtime modules resolve through three bases** (0.6.1): the current profile, `$DSH_INSTALL_DIR`, then the host process entry. A DSH 0.2.3 profile installs user plugins only and carries no `@deepseek-ai/dsh-mcp-client` runtime package, so anchoring the profile alone mounted nothing and every session silently lacked tools. When all three bases fail the plugin still loads, logs one warning, and mounts no MCP.
+- The Godot preset tracks the shipped `standard`: it keeps the `dsh-doc` skill directory, `modelSelection`/`modelDiscovery`, and the Cordis/document/plugin-manager tool rows (completed in 0.6.1).
 
 Notification delivery and recovery depend on protocol support. The direct path uses the daemon's stateless 2026-07-28 face plus the `subscriptions/listen` stream (no shim legacy adaptation); the stdio fallback keeps the shim's legacy stream. Modern host-listen restoration after restart remains incomplete, and TTL=0 does not prove automatic refresh. See [behavior](docs/behavior.en.md) and the [daemon README](../../../plugin/godot-mcp-unified/server-dotnet/README.en.md).
 
@@ -57,6 +59,8 @@ The preset’s dsh-skill-filesystem row loads six skills from package-local skil
 | toolCallTimeoutMs | 240000 | Milliseconds; positive number/numeric string; capped at 900000 during resolution; invalid values use default |
 
 GET/POST /godot-config/api/path-settings persists serverDist only. GET returns empty projects; POST ignores projects. Access is loopback and same-origin, with 405/413/400 for method, size, JSON failures. Retained project fields are compatibility shapes, not active routing.
+
+The configuration form has two entries on the Plugins page: a bundle install shows it on the bundle detail page, while a plain dependency plus a hand-written row shows it on that row's configuration page. Both render the same form (0.6.1 registers `plugins.bundle.config` and `plugins.row.config`).
 
 CLI and UI write machine-local `$DSH_HOME/godot/paths.json`. The host rereads by mtime; a changed file is not proof of remounting. On the direct path the adapter reads the daemon token from the machine state directory (Windows `%APPDATA%/godot-mcp-toolkit`, overridable with `GODOT_MCP_DAEMON_STATE_DIR`) and keeps it in memory headers only — **never in config, logs, or session records**. No manual configuration is needed. The port defaults to 6590 and can be overridden with `GODOT_MCP_DAEMON_PORT`.
 

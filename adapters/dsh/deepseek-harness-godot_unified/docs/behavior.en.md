@@ -8,6 +8,8 @@ DSH range: `>=0.2.0-rc.2 <0.3.0-0`. engines.dsh includes prereleases; 0.2.0-rc.2
 
 By default the official mcp-client mounts in a Godot Agent scope on creation or a blank-session preset switch. Switching away, disposal, or plugin teardown releases it. DSH locks presets after the first turn. Other sessions have no connection/tools. Subagents inherit the preset and get separate connections.
 
+This package keeps DSH runtime modules out of its dependencies: at load time `@deepseek-ai/dsh-mcp-client` and `@deepseek-ai/schemastery` are looked up through **three resolution bases** in order — the current profile, `$DSH_INSTALL_DIR`, then the host process entry. A DSH 0.2.3 profile installs pnpm-hoisted user dependencies only and contains **no** such `@deepseek-ai/*` runtime package, so anchoring the profile alone failed silently: every Godot session had no tools and the log carried a single resolution warning. When all bases fail the plugin still loads, but mounts no MCP and declares no Config (the settings page falls back to no schema).
+
 **Two transports** (`transportMode`):
 
 - `auto` (default) / `http`: connect straight to the daemon's `streamable-http` face (`http://127.0.0.1:6590/`). No per-session shim process exists; the machine runs only the daemon, and subagents add one HTTP connection each. Unavailable endpoint (port down, no token, daemon older than 2026-07-28) falls back to stdio; forced `http` logs a warning when it falls back.
@@ -48,6 +50,8 @@ include_schemas=true returns names alone for some resident group tools. Obtain f
 
 Mount identity now always comes from `mountConfigKey`: the stdio branch covers entry/args/env/cwd/timeout, the http branch covers url/headers/timeout, and the two prefixes differ — **transport switches, token rotation, key-scope changes, and timeout changes all remount**. A saved form value does not prove an existing connection applied it.
 
+The form opens from the Plugins page in two places: a bundle install shows it on the bundle detail page (slot `plugins.bundle.config`, keyed by package name), while a plain dependency plus a hand-written row shows it on the row configuration page (slot `plugins.row.config`, keyed `<package>#dsh-godot`). Both render the same form with identical fields and save semantics.
+
 Defaults: host 240s > shim tools/call 210s > daemon long single-wire operations 180s; ordinary daemon calls 30s. Composite stage budgets are not a 180s whole-call deadline. Inspect state after uncertain timeouts/transport loss before resubmitting.
 
 Server instructions enter the host prompt and currently require connecting first. Prompts templates are unsupported. Images become attachments when host/model capabilities permit, otherwise diagnostics are shown. Headless runs do not prove visual output.
@@ -78,8 +82,9 @@ Install still requires --project to validate project.godot, but persists serverD
 | Saved timeout not applied | Confirm the remount happened (timeout is in the identity key); otherwise create a new session |
 | A new session inherits the previous tool face | Expected with `sessionKeyScope=project`; switch back to `session` for isolation |
 | No scene mutation tools | Check scene_edit, then version/read-only gates |
-| Godot preset missing | Check the preset-godot bundle declaration; the legacy .agent-presets directory is no longer read. If the row exists and is active, verify that every preset row `name` resolves in the current runtime — one broken row (such as the `dsh-tool-subagent-control/list-agents` subpath removed in 0.2.2-rc.1) marks the whole preset broken and clients list healthy presets only. Restart the application or reload that bundle after editing the patch |
+| Godot preset missing | Check the preset-godot bundle declaration; the legacy .agent-presets directory is no longer read. If the row exists and is active, verify that every preset row `name` resolves in the current runtime — one broken row (such as the `dsh-tool-subagent-control/list-agents` subpath removed in 0.2.2-rc.1) marks the whole preset broken and clients list healthy presets only. A row-level `!!js` expression that throws has the same effect (evaluation failure fails the row, so the preset breaks); start with the package paths in `customSkillDirs`: this package self-references, while the host pipeline package must fall back to `DSH_INSTALL_DIR` / the host entry inside try/catch. Restart the application or reload that bundle after editing the patch |
 | Duplicate serverName or missing official client | Check profile modules and mount scope; log error type without configuration |
+| No `mcp__godot__*` tools in any session, single "all resolution bases failed" warning | The plugin never obtained the host runtime module (profile, `$DSH_INSTALL_DIR`, and process entry all missed `@deepseek-ai/dsh-mcp-client`), so it mounts nothing. A profile without `@deepseek-ai/*` is normal; check DSH version and install shape, and upgrade this package (0.6.1 adds the fallback bases) |
 
 ## Data boundary
 

@@ -1,6 +1,8 @@
-// 插件页配置表单(侧栏插件页 → 本组合包页面,plugins.bundle.config 槽位)。
+// 插件页配置表单(侧栏插件页 → 本组合包页面 / 本行页面)。注册两个 keyed 槽:
+// `plugins.bundle.config`(按包名,包作为 bundle 安装时)与 `plugins.row.config`
+// (按 `<包名>#<行 id>`,0.2.3 起行级配置的入口;包只作为依赖 + 手写行时唯一入口)。
 // DSH 0.1.6 起插件配置从设置页「插件设置」区(settings.plugin.item,已退役)
-// 迁到插件页:以 npm 包名为 key 注册本表单,页面自画标题/图标/面包屑。
+// 迁到插件页:以行 id 为 key 取 ConfigForm,页面自画标题/图标/面包屑。
 // 对齐官方 PluginConfigForm 约定:summary 视图渲染一句话简介,page 视图渲染
 // 表单;只有保存才写入,离开页面即丢弃草稿(无放弃/恢复默认值控件)。
 // 字段为 Godot 注入策略三开关 + 「Godot 路径」区。
@@ -20,6 +22,18 @@ const LOCALE_NAMESPACE = 'settings.godot'
 
 /** plugins.bundle.config 槽位的键:profile 中本包的 npm 包名(非 settings 命名空间)。 */
 export const BUNDLE_PACKAGE_NAME = 'deepseek-harness-godot_unified'
+
+/**
+ * plugins.row.config 槽位的键:`<包名>#<行 id>`(官方约定,见 ui-plugin-manager 的
+ * slot-contract 与 client-ui-forge 的 WORKTREE 行)。
+ *
+ * 0.2.3 的插件页把「bundle 自己的配置」(`plugins.bundle.config`,按包名)与「bundle
+ * 声明的某一行的配置」(`plugins.row.config`,按 `<包名>#<行 id>`)拆成两个 keyed 槽。
+ * 本包既可能作为 bundle 安装(有 bundle 详情页),也可能只留一行手写行;两个槽都注册,
+ * 两种部署都能打开同一份表单。表单 id 恒为行 id(`CONFIG_ENTRY_ID`),与 Host 设置
+ * 命名空间 = entry id 的规则一致。
+ */
+export const ROW_CONFIG_KEY = `${BUNDLE_PACKAGE_NAME}#${CONFIG_ENTRY_ID}`
 
 const FIELDS = ['injectLegacyMode', 'promptGuidance', 'zhPrompt', 'transportMode', 'sessionKeyScope', 'toolCallTimeoutMs']
 
@@ -562,7 +576,7 @@ function createForm(scope: any, t: (key: string) => string): (props: { view?: st
   }
 }
 
-/** 注册插件页配置表单(侧栏插件页 → 本组合包页面)。 */
+/** 注册插件页配置表单(侧栏插件页 → 本组合包页面 / 本行页面)。 */
 export function registerConfigPage(ctx: Record<string, any>): void {
   // DSH 0.1.7 起 settingsScope 退役:经 configForms 按入口 id(profile 行 id,
   // 与旧 settings 命名空间 'godot' 不同名)取 ConfigForm;snapshot/subscribe/
@@ -575,10 +589,20 @@ export function registerConfigPage(ctx: Record<string, any>): void {
   ctx.effect(function () {
     return ctx.locale.register(LOCALE_NAMESPACE, DICTS)
   }, 'godot config: settings dictionaries')
+  // bundle 级入口:包作为 bundle 安装并打开详情页时渲染(0.2.3 起只传 view:'page')。
   ctx.slots.inject('plugins.bundle.config', function () {
     return ctx.slots.register({
       name: 'plugins.bundle.config',
       key: BUNDLE_PACKAGE_NAME,
+      locale: LOCALE_NAMESPACE,
+    }, ConfigPage)
+  })
+  // 行级入口(0.2.3 新增的 keyed 槽):包只作为依赖 + 手写行存在(没有 bundle 详情页)
+  // 时,这是唯一能打开本表单的入口。两个入口共用同一份 ConfigPage/scope,不会分叉。
+  ctx.slots.inject('plugins.row.config', function () {
+    return ctx.slots.register({
+      name: 'plugins.row.config',
+      key: ROW_CONFIG_KEY,
       locale: LOCALE_NAMESPACE,
     }, ConfigPage)
   })

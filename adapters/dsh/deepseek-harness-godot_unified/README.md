@@ -14,6 +14,8 @@
 - 原版模式 injectLegacyMode 使用 **host 上一个共享连接**：所有会话共享它的键、目标和组，不能解释成每会话隔离。直连时它就是 host 上的一条 HTTP 连接，零子进程。
 - **daemon 会话键作用域** `sessionKeyScope`：默认 `session`，键由 DSH 会话 id 派生 —— 新会话总是从 1 个工具（godot_connect）起步，会话之间互不影响，同一会话断线重连保留已激活的工具面；`project` 时键由 cwd 派生，同项目会话共享默认目标与激活组，**新会话会继承已展开的工具面**（实测同键新连接首次 listTools 就是 11 个）。
 - 宿主默认工具超时 **240000ms**，设置名 toolCallTimeoutMs；shim 默认 210 秒，daemon 长工具单次 wire 默认 180 秒。超时参与挂载身份键，改动会重挂；提示词开关只改文本。
+- **宿主运行时模块按三个起点解析**（0.6.1）：当前 profile → `$DSH_INSTALL_DIR` → 宿主进程入口。DSH 0.2.3 的 profile 只装用户插件、不含 `@deepseek-ai/dsh-mcp-client` 等运行时包，旧实现只锚 profile 时会静默不挂载（所有会话都没有工具）。三个起点都失败时插件照常加载并记一条 warn，不挂 MCP。
+- Godot 预设与官方 `standard` 同步：包含 `dsh-doc` 技能目录、`modelSelection`/`modelDiscovery`、Cordis/文档/插件管理类工具行（0.6.1 补齐）。
 
 通知与完整恢复取决于双方协议实现。直连使用 daemon 的 2026-07-28 stateless 面与 `subscriptions/listen` 长流（不依赖 shim 的 legacy 通知适配）；回退 stdio 时沿用 shim 的 legacy 通知与重连。TTL=0 不能证明每轮自动重拉。详细行为、恢复和已知限制见 [behavior.md](docs/behavior.md) 与 [daemon README](../../../plugin/godot-mcp-unified/server-dotnet/README.md)。
 
@@ -57,6 +59,8 @@ node bin/dsh-godot.mjs install --profile web   --project "<Godot 项目>"   --se
 | toolCallTimeoutMs | 240000 | 毫秒；正数/数字字符串，解析时上限 900000；无效值回默认 |
 
 路径设置 GET/POST /godot-config/api/path-settings 只持久化 serverDist；GET projects 恒为空，POST 忽略 projects。路由仅本机回环和同源可用，405/413/400 对应方法、大小与 JSON 失败。旧项目字段保留兼容形状，不代表仍有项目映射。
+
+配置表单在插件页有两个入口：作为 bundle 安装时在包详情页，只作为依赖 + 一行手写行安装时在该行的配置页；两处是同一份表单（0.6.1 起同时注册 `plugins.bundle.config` 与 `plugins.row.config`）。
 
 CLI 与页面写入 `$DSH_HOME/godot/paths.json`，它是机器本地配置。host 按 mtime 重读；单改磁盘文件不意味着既有挂载已经重建。直连时插件从机器级状态目录（Windows `%APPDATA%/godot-mcp-toolkit`，可用 `GODOT_MCP_DAEMON_STATE_DIR` 覆盖）读取 daemon token，只存在于内存 headers，**不写入配置、日志或会话记录**；用户无需手工配置。端口默认 6590，`GODOT_MCP_DAEMON_PORT` 可覆盖。
 
