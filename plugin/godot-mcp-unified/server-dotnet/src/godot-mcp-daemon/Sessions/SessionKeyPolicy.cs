@@ -22,11 +22,11 @@ namespace GodotMcp.Daemon.Sessions;
 /// <param name="ConnectedTtl">
 /// <b>已连接</b>但当前无流的键的存活上限。取一个远大于人类中断时长的值(默认 24 小时):
 /// 这类键代表"用户真的在用",不该因为"传输层没有流"而被判成空闲。
-/// 真正的清理交给容量淘汰与 daemon 重启。
+/// 常规扫描在此期限届满后回收。满表时，已过交接宽限的 Dormant 键可提前腾位。
 /// </param>
 /// <param name="MaxSessionKeys">
-/// 键数上限。达到上限时只淘汰<b>未连接</b>的 <c>IdleNoStream</c> 与 grace 已过的 <c>Dormant</c>
-/// (且都要求在途为 0);没有可淘汰项就拒绝新建,绝不挤掉已连接的会话。
+/// 键数上限。无流且无在途请求的候选中，先淘汰未连接的 IdleNoStream 或过宽限的 Dormant，
+/// 再淘汰已连接且过宽限的 Dormant。没有候选时拒绝新建。
 /// </param>
 public sealed record SessionKeyPolicy(
     TimeSpan HandoffGrace,

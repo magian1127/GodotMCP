@@ -10,9 +10,9 @@ Active means at least one stream. Last-stream close enters Dormant; completing a
 
 ## Current policy
 
-Source adds Connected and ConnectedTtl: unconnected Dormant grace 30s, unconnected IdleNoStream TTL 10min, connected streamless TTL 24h, capacity 1024. Connected keys are not capacity-evicted. Three duration values allow test environment overrides; SessionKeyPolicy is authoritative.
+The default limit is 1024 keys. The periodic sweep gives unconnected Dormant keys a 30-second handoff window and unconnected IdleNoStream keys a 10-minute TTL. Streamless keys that have called `godot_connect` expire 24 hours after their last activity. Tests can override all three durations through the environment. See `SessionKeyPolicy` for the effective values.
 
-This revises the original universal 30s/10min, environment-free policy. The original legacy implementation lacked listen (internal legacy listen is now implemented); a short TTL would recycle useful connections. Connected does not mean permanently Active; ConnectedTtl still reclaims it.
+At capacity, a new connect or listen first reclaims an unconnected IdleNoStream key or an unconnected Dormant key past its handoff window. If none qualify, it reclaims a connected Dormant key past that window. Each tier selects its least recently active key. This frees slots left by short-lived shims while preserving connected IdleNoStream clients that work through ordinary requests. A returning client whose key was reclaimed calls `godot_connect` again with the groups it needs.
 
 ## Trade-offs/invariants
 

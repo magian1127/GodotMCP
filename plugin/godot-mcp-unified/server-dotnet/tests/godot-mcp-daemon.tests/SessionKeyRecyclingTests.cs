@@ -43,7 +43,7 @@ public sealed class SessionKeyRecyclingTests
     }
 
     [Fact]
-    public void capacity_eviction_also_notifies_after_draining()
+    public void capacity_eviction_notifies_once()
     {
         var clock = new ManualTimeProvider();
         // 上限 1:第二个键必须淘汰第一个。
@@ -58,15 +58,12 @@ public sealed class SessionKeyRecyclingTests
         const string second = "bbbbbbbb-0000-0000-0000-000000000002";
         keys.EnsureKey(first, out _);
 
-        // 未连接的键可被容量淘汰。EnsureKey 在出锁后**直接**回调,不经过 pending 队列
-        // (pending 只服务 AddStream 那条"仍在锁内"的路径)。
         keys.EnsureKey(second, out _);
 
         Assert.Equal([first], recycled);
         Assert.True(keys.Contains(second));
 
-        // pending 队列此刻应为空 —— 直接回调路径不该再产生一次重复通知。
-        Assert.Equal(0, keys.DrainPendingRecycled());
+        Assert.Equal(0, keys.Sweep());
         Assert.Single(recycled);
     }
 

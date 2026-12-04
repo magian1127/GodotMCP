@@ -36,6 +36,9 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
     /// <remarks>所有状态迁移仍在 <see cref="_gate"/> 内完成,避免"读到半迁移状态"。</remarks>
     private readonly ConcurrentDictionary<string, SessionKeyEntry> _entries = new(StringComparer.Ordinal);
 
+    // 键的创建、删除和回收通知按序完成，避免同一 UUID 重连后才清除上一代的组。
+    // 订阅者运行时已释放 _gate，其余请求仍可读写已存在的会话。
+    private readonly Lock _lifecycle = new();
     private readonly Lock _gate = new();
 
     /// <summary>成功读写的计数器,供测试断言"某请求没有建键"。</summary>
@@ -99,6 +102,7 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
             return SessionKeyRejection.InvalidKey;
         }
 
+        using var lifecycle = _lifecycle.EnterScope();
         string? evicted = null;
         SessionKeyRejection result;
         lock (_gate)
@@ -156,26 +160,16 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
             return SessionKeyRejection.InvalidKey;
         }
 
+        using var lifecycle = _lifecycle.EnterScope();
+        string? evicted = null;
         lock (_gate)
         {
             if (!_entries.TryGetValue(key, out var existing))
             {
-                // 先声明再在条件里赋值:&& 短路会让 out 变量在 false 分支上"未赋值"。
-                string? streamEvicted = null;
-                if (_entries.Count >= policy.MaxSessionKeys && !TryEvictLocked(out streamEvicted))
+                if (_entries.Count >= policy.MaxSessionKeys && !TryEvictLocked(out evicted))
                 {
                     entry = null;
                     return SessionKeyRejection.CapacityExceeded;
-                }
-
-                // 容量淘汰掉的键同样要清桶(见 KeyRecycled)。此处仍在锁内,
-                // 用 pending 列表延后到 SessionKeyReaper 的下一轮扫描再回调。
-                if (streamEvicted is not null)
-                {
-                    lock (_pendingRecycled)
-                    {
-                        _pendingRecycled.Add(streamEvicted);
-                    }
                 }
 
                 existing = new SessionKeyEntry
@@ -193,8 +187,12 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
             existing.DormantSinceTimestamp = 0;
             TouchLocked(existing);
             entry = existing;
-            return SessionKeyRejection.None;
         }
+        if (evicted is not null)
+        {
+            RaiseRecycled([evicted]);
+        }
+        return SessionKeyRejection.None;
     }
 
     /// <summary>
@@ -453,32 +451,6 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
     public event Action<string>? KeyRecycled;
 
     /// <summary>
-    /// 容量淘汰路径产生的待回调键(锁内登记、由 <see cref="DrainPendingRecycled"/> 出锁回调)。
-    /// </summary>
-    /// <remarks><c>AddStream</c> 的容量分支在锁内,不能就地回调 GroupService(ABBA),所以走这里。</remarks>
-    private readonly List<string> _pendingRecycled = [];
-
-    /// <summary>取出并回调所有待通知的回收键(<b>必须在锁外调用</b>)。</summary>
-    /// <returns>实际回调的键数。</returns>
-    public int DrainPendingRecycled()
-    {
-        List<string> pending;
-        lock (_pendingRecycled)
-        {
-            if (_pendingRecycled.Count == 0)
-            {
-                return 0;
-            }
-
-            pending = [.. _pendingRecycled];
-            _pendingRecycled.Clear();
-        }
-
-        RaiseRecycled(pending);
-        return pending.Count;
-    }
-
-    /// <summary>
     /// 会话表发生了值得刷新快照的变化(建键 / 连接 / 组 / 默认目标)。
     /// </summary>
     /// <remarks>
@@ -554,6 +526,7 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
     /// <returns>本次删除的键数。</returns>
     public int Sweep()
     {
+        using var lifecycle = _lifecycle.EnterScope();
         var removed = 0;
         var removedKeys = new List<string>();
         lock (_gate)
@@ -574,7 +547,7 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
                     // (connect 过)的会话没有"交接失败"这回事 —— 宿主只是暂时把 listen 关掉
                     // (SDK 重连间隙、用户取消订阅)。此时按 30s 删键,用户看到的是
                     // "工具突然只剩 godot_connect",而且拿到的是**新**短键、对不上号。
-                    // 判据与 TryEvictLocked 的"已连接的会话绝不淘汰"统一。
+                    // 宽限期后仅在满表时腾位；常规扫描仍保留到 ConnectedTtl。
                     //
                     // 注意不能直接 `=> false`:那会造出永不回收的键。给它 ConnectedTtl,
                     // 与无流但已连接的会话完全同档,语义上就是"连接过的会话按连接态计时"。
@@ -666,9 +639,8 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
     private void TouchLocked(SessionKeyEntry entry) => entry.LastSeenTimestamp = timeProvider.GetTimestamp();
 
     /// <summary>
-    /// 上限腾位:只淘汰 <c>IdleNoStream</c> 与 grace 已过的 <c>Dormant</c>,且都要求在途为 0。
-    /// <b>绝不淘汰 <c>Active</c></b>——那会让一个正在连的 shim 突然失去会话与组状态,
-    /// 比拒绝新建键严重得多。
+    /// 满表时优先回收未连接键，其次回收已过交接宽限的断流会话。每档按最久未使用排序。
+    /// 已连接的 IdleNoStream 可能仍通过普通请求工作，保留到其 TTL。
     /// </summary>
     /// <returns>腾出位置时 true。</returns>
     /// <param name="evicted">被淘汰的键;未淘汰时为 null。由调用方出锁后回调。</param>
@@ -676,34 +648,16 @@ public sealed class SessionKeyRegistry(TimeProvider timeProvider, SessionKeyPoli
     {
         evicted = null;
         var now = timeProvider.GetTimestamp();
-        SessionKeyEntry? victim = null;
-        long victimSeen = long.MaxValue;
-
-        foreach (var entry in _entries.Values)
-        {
-            if (entry.InFlight > 0 || entry.Streams.Count > 0)
+        var victim = _entries.Values
+            .Where(entry => entry.Streams.Count == 0 && entry.InFlight == 0)
+            .Where(entry => entry.State switch
             {
-                continue;
-            }
-
-            var eligible = entry.State == SessionKeyState.IdleNoStream
-                || (entry.State == SessionKeyState.Dormant
-                    && timeProvider.GetElapsedTime(entry.DormantSinceTimestamp, now) >= policy.HandoffGrace);
-
-            // **已连接的会话绝不淘汰**:容量压力不该把正在用的会话踢掉。
-            // spec §1.2 的原话是"绝不挤掉活跃会话";在没有流的传输形态下,
-            // Connected 就是"活跃"的判据(见 SessionKeyPolicy.ConnectedTtl 的说明)。
-            if (!eligible || entry.Connected)
-            {
-                continue;
-            }
-
-            if (eligible && entry.LastSeenTimestamp < victimSeen)
-            {
-                victim = entry;
-                victimSeen = entry.LastSeenTimestamp;
-            }
-        }
+                SessionKeyState.IdleNoStream => !entry.Connected,
+                SessionKeyState.Dormant =>
+                    timeProvider.GetElapsedTime(entry.DormantSinceTimestamp, now) >= policy.HandoffGrace,
+                _ => false,
+            })
+            .MinBy(entry => (entry.Connected, entry.LastSeenTimestamp));
 
         if (victim is null || !_entries.TryRemove(victim.Key, out _))
         {

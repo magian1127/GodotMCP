@@ -263,6 +263,64 @@ public sealed class SessionKeyRegistryTests
         Assert.True(registry.Contains(KeyB));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Capacity_reuses_a_connected_dormant_slot_after_handoff(bool listen)
+    {
+        var (registry, clock) = Create(max: 1);
+        var recycled = new List<string>();
+        registry.KeyRecycled += recycled.Add;
+        registry.AddStream(KeyA, 1, out _);
+        registry.MarkConnected(KeyA);
+        registry.RemoveStream(KeyA, 1);
+
+        SessionKeyRejection Admit() => listen
+            ? registry.AddStream(KeyB, 2, out _)
+            : registry.EnsureKey(KeyB, out _);
+
+        clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.Equal(SessionKeyRejection.CapacityExceeded, Admit());
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(0, registry.Sweep());
+        Assert.Equal(SessionKeyRejection.None, Admit());
+        Assert.False(registry.Contains(KeyA));
+        Assert.True(registry.Contains(KeyB));
+        Assert.Equal(1, registry.Count);
+        Assert.Equal([KeyA], recycled);
+    }
+
+    [Fact]
+    public void Capacity_preserves_an_inflight_request_and_a_connected_streamless_client()
+    {
+        var (registry, clock) = Create(max: 1);
+        registry.AddStream(KeyA, 1, out _);
+        registry.MarkConnected(KeyA);
+        registry.RequestStarted(KeyA);
+        registry.RemoveStream(KeyA, 1);
+        clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(SessionKeyRejection.CapacityExceeded, registry.EnsureKey(KeyB, out _));
+        registry.RequestCompleted(KeyA, isListen: false);
+        Assert.Equal(SessionKeyRejection.CapacityExceeded, registry.EnsureKey(KeyB, out _));
+        Assert.True(registry.Contains(KeyA));
+    }
+
+    [Fact]
+    public void Capacity_recycles_an_unconnected_key_before_a_connected_dormant_one()
+    {
+        var (registry, clock) = Create(max: 2);
+        registry.AddStream(KeyA, 1, out _);
+        registry.MarkConnected(KeyA);
+        registry.RemoveStream(KeyA, 1);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        registry.EnsureKey(KeyB, out _);
+
+        Assert.Equal(SessionKeyRejection.None, registry.EnsureKey(Guid.NewGuid().ToString(), out _));
+        Assert.True(registry.Contains(KeyA));
+        Assert.False(registry.Contains(KeyB));
+    }
+
     [Fact]
     public void Groups_and_default_target_survive_until_key_is_swept()
     {

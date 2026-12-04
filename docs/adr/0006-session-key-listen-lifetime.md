@@ -10,9 +10,9 @@ Active 表示至少一条流；最后一流关闭进入 Dormant，普通无流�
 
 ## 当前实现策略
 
-当前源码增加了 Connected 状态标志和 ConnectedTtl：未连接 Dormant 宽限 30 秒、未连接 IdleNoStream TTL 10 分钟、已连接的无流键 TTL 24 小时，上限 1024。已连接键不参与容量淘汰。三个秒数支持测试环境覆盖，生效值以 SessionKeyPolicy 为准。
+默认上限为 1024。常规扫描给未连接的 Dormant 键保留 30 秒交接宽限，未连接的 IdleNoStream 键保留 10 分钟。已调用过 `godot_connect` 的无流键自上次活动起保留 24 小时。三个时长均可通过测试环境变量覆盖，生效值见 `SessionKeyPolicy`。
 
-这修订了初稿“所有 Dormant 30 秒、所有 IdleNoStream 10 分钟、常量不读环境”的表述。原因是 legacy 宿主可能没有 listen，而最初的 shim 尚无内部流（现已为 legacy 补齐）；只按短 TTL 会回收仍在使用的连接状态。不能把已 connected 当作永远 Active，仍要按 ConnectedTtl 回收。
+满表后，新 connect 和新 listen 优先回收未连接的 IdleNoStream 键或已过宽限的未连接 Dormant 键。如果仍需名额，再回收已过宽限的已连接 Dormant 键。每档优先选择最久未活动的键。这样短命 shim 退出后可以腾出名额，同时保留仍通过普通请求工作的已连接 IdleNoStream 会话。被回收的会话再次使用时，需要重新调用 `godot_connect` 并选择所需工具组。
 
 ## 取舍与不变式
 

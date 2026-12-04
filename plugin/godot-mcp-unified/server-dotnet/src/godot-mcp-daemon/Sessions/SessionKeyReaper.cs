@@ -38,9 +38,6 @@ internal sealed class SessionKeyReaper(
     {
         var start = timeProvider.GetTimestamp();
 
-        // 先排空容量淘汰路径攒下的待通知键(AddStream 的容量分支在锁内,不能就地回调)。
-        registry.DrainPendingRecycled();
-
         var removed = registry.Sweep();
         var elapsed = timeProvider.GetElapsedTime(start);
         if (removed > 0)
