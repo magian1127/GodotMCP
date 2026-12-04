@@ -53,9 +53,9 @@ shim 会自举 daemon，按连接错误与 `x-godot-daemon-epoch` 变化检测�
 
 `SessionKeyRegistry` 中 Active 表示至少一条 listen 流，最后一流关闭进入 Dormant；无流的普通请求完成后进入 IdleNoStream。流或在途请求存在时不回收。时间使用单调时钟。
 
-当前 `SessionKeyPolicy`：未连接 Dormant 宽限 30 秒，未连接 IdleNoStream TTL 10 分钟，已 connect 的无流键（含 Dormant）TTL **24 小时**；上限 **1024**。容量淘汰仅考虑无流、无在途、未连接的 IdleNoStream 或过宽限的 Dormant；已连接键不参与容量淘汰。没有名额时 connect 返回 SESSION_LIMIT 和键表摘要。已连接键不是“永久活跃”，最终仍按 TTL 回收。
+全机共享 **1024** 个会话名额。满表时，新连接可以复用已过交接宽限的断流会话名额。全部名额仍受保护时，`godot_connect` 返回 `SESSION_LIMIT`。关闭不用的 MCP 连接后稍候重试。各状态的保留时长与回收顺序见 [ADR-0006](../../../docs/adr/0006-session-key-listen-lifetime.md)。
 
-reaper 每秒扫描。会话摘要每 5 秒及部分状态变化时写入 `state/sessions.json`（相对状态目录）；含短键、组、目标、流/在途数、cwd 与 shim 版本，不含完整键。`godot-mcp-daemon --status` 读取该文件，不取单例锁；这是可能滞后的诊断快照，不是实时键数断言。
+reaper 每秒扫描。daemon 每 5 秒及部分状态变化时将会话摘要写入状态目录下的 `sessions.json`，其中包含短键、组、目标、流与在途请求数、cwd 和 shim 版本。`godot-mcp-daemon --status` 可在服务运行时读取最近一次快照。
 
 ## 调用超时与重试
 

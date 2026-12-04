@@ -53,9 +53,9 @@ Passing current tests does not resolve these limits. Record protocol-client succ
 
 Active means at least one listen stream. Closing the last stream enters Dormant; completing an ordinary streamless request enters IdleNoStream. Streams or in-flight requests prevent recycling. Time uses a monotonic clock.
 
-Current SessionKeyPolicy defaults: unconnected Dormant grace 30 seconds, unconnected IdleNoStream TTL 10 minutes, connected streamless keys (including Dormant) TTL **24 hours**, capacity **1024**. Capacity eviction considers only unconnected, streamless, non-in-flight IdleNoStream or grace-expired Dormant keys. Connected keys are not capacity-evicted. No capacity returns SESSION_LIMIT and a key summary; connected keys still expire by TTL.
+All clients on the machine share **1024** slots. At capacity, new connections can reuse slots left by disconnected sessions past their handoff window. If every slot is still protected, `godot_connect` returns `SESSION_LIMIT`. Close unused MCP connections and retry after the handoff window. See [ADR-0006](../../../docs/adr/0006-session-key-listen-lifetime.en.md) for retention times and eviction order.
 
-The reaper scans every second. Summaries are written every five seconds and on selected state changes to `state/sessions.json` relative to the state directory. Fields include short key, groups, target, stream/in-flight counts, cwd, shim version; full keys are omitted. `godot-mcp-daemon --status` reads this file without acquiring the singleton lock. It is a potentially stale diagnostic snapshot, not a real-time key-count assertion.
+The reaper scans every second. The daemon writes `sessions.json` in its state directory every five seconds and on selected state changes. It includes short keys, groups, targets, stream counts, in-flight request counts, working directories, and shim versions. `godot-mcp-daemon --status` can read the latest snapshot while the service is running.
 
 ## Timeouts and retries
 

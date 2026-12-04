@@ -1,7 +1,12 @@
 using System.Text.Json;
+using GodotMcp.Daemon.Extensions;
+using GodotMcp.Daemon.Groups;
 using GodotMcp.Daemon.Instances;
+using GodotMcp.Daemon.Sessions;
 using GodotMcp.Daemon.Tests.Infrastructure;
 using GodotMcp.Daemon.Tools;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -26,6 +31,41 @@ public class NonAsciiOutputTests
 
     /// <summary>路径中「重生」的转义形态 —— 出现即表示 encoder 回退到了默认行为。</summary>
     private const string EscapedMarker = @"\u91CD";
+
+    [Fact]
+    public async Task connect_returns_readable_chinese_including_when_capacity_is_exhausted()
+    {
+        var keys = new SessionKeyRegistry(TimeProvider.System, SessionKeyPolicy.Default with { MaxSessionKeys = 1 });
+        var accessor = new SessionKeyAccessor(new HttpContextAccessor());
+        var scope = new SessionRequestScope();
+        var options = new DaemonOptions { Port = 0, StateDir = Path.GetTempPath(), IdleTimeout = TimeSpan.Zero };
+        using var instances = new InstanceManager(
+            options, new IdleMonitor(options.IdleTimeout), NullLogger<InstanceManager>.Instance);
+        var extensions = new ExtensionService(instances, NullLogger<ExtensionService>.Instance);
+        var groups = new GroupService(
+            instances, extensions, accessor, scope, new SessionTargetResolver(instances, keys, accessor));
+        var connect = new ConnectTool(keys, accessor, groups, instances);
+        var key = Guid.NewGuid().ToString();
+        scope.Set(key, null);
+
+        var project = Path.Combine(options.StateDir, "中文项目");
+        var success = await connect.Connect(project: project);
+        Assert.False(success.IsError is true);
+        Assert.Contains("中文项目", Assert.IsType<TextContentBlock>(Assert.Single(success.Content)).Text);
+
+        var missing = await connect.Connect(instance: "离线实例");
+        Assert.True(missing.IsError);
+        Assert.Contains("找不到实例 离线实例", Assert.IsType<TextContentBlock>(Assert.Single(missing.Content)).Text);
+
+        scope.Set(Guid.NewGuid().ToString(), null);
+        var full = await connect.Connect(project: project);
+        Assert.True(full.IsError);
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(full.Content)).Text!;
+        Assert.Contains("会话数已达上限", text);
+        Assert.DoesNotContain(key[..8], text);
+        using var envelope = JsonDocument.Parse(text);
+        Assert.Equal("SESSION_LIMIT", envelope.RootElement.GetProperty("code").GetString());
+    }
 
     /// <summary>
     /// 错误信封非 ASCII 保真:daemon 侧重建的错误负载(全部工具的失败路径都经此)不得把

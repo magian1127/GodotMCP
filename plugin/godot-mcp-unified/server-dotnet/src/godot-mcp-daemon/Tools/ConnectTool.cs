@@ -92,10 +92,8 @@ public sealed class ConnectTool(
         var rejection = keys.EnsureKey(key, out _);
         if (rejection == SessionKeyRejection.CapacityExceeded)
         {
-            var summary = string.Join("; ", keys.Snapshot()
-                .Select(s => $"{s.ShortKey}:{s.State}/streams={s.StreamCount}/inflight={s.InFlight}"));
             return Task.FromResult(Error(SessionLimitCode,
-                $"会话数已达上限（{keys.Policy.MaxSessionKeys}），且没有可回收的空闲会话。重启 daemon 可清空。当前：{summary}"));
+                $"会话数已达上限（{keys.Policy.MaxSessionKeys}）。请关闭不用的 MCP 连接后稍候重试。可运行 godot-mcp-daemon --status 查看会话状态。"));
         }
         if (rejection == SessionKeyRejection.InvalidKey)
         {
@@ -190,7 +188,7 @@ public sealed class ConnectTool(
             return Task.FromResult(new CallToolResult
             {
                 IsError = true,
-                Content = [new TextContentBlock { Text = payload.ToJsonString() }],
+                Content = [new TextContentBlock { Text = payload.ToJsonString(ToolResults.Output) }],
             });
         }
 
@@ -203,7 +201,7 @@ public sealed class ConnectTool(
 
         return Task.FromResult(new CallToolResult
         {
-            Content = [new TextContentBlock { Text = payload.ToJsonString() }],
+            Content = [new TextContentBlock { Text = payload.ToJsonString(ToolResults.Output) }],
         });
     }
 
@@ -296,7 +294,7 @@ public sealed class ConnectTool(
                     ["success"] = false,
                     ["code"] = code,
                     ["message"] = message,
-                }.ToJsonString(),
+                }.ToJsonString(ToolResults.Output),
             },
         ],
     };
