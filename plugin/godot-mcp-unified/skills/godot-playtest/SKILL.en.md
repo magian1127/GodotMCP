@@ -1,25 +1,24 @@
 ---
 name: godot-playtest
-description: Verify Godot gameplay, input, timing, animation, UI interaction, runtime state, or visual behavior with deterministic MCP-driven playtests. Use when the user asks to test, play, observe, compare before/after, reproduce runtime behavior, or prove a game change works.
+description: Play a Godot project or scene through MCP to verify gameplay, input, animation timing, UI interaction, visuals and runtime state. Use for playthroughs, reproducing input sequences, screenshots and before/after comparisons. Use godot-debug to diagnose a reported failure.
 ---
 
 Language: English | [中文](SKILL.md)
 
-# Godot Playtest
+# Godot playtesting
 
-First select this session’s target with `godot_connect(project="<absolute Godot project path>")`. Before connecting, only the entry tool exists; afterward nine core tools are available. Activate other capabilities with `discover_tools(request=[group names], include_schemas=true)`. Pass `instance` when interleaving projects. See [tool routing](../godot-control/references/tool-routing.en.md) for schemas and recovery.
+Select the project with `godot_connect(project="<absolute project path>")` and [load](../godot-control/references/tool-routing.en.md) `playtest`. Define the start, inputs and observable outcome. Follow project rules on testing and saves.
 
-Build a bounded, repeatable evidence loop.
+1. `game_start(if_running="return", runtime_poll=true)` only probes. Check the scene and state of an existing session and preserve the user's game. To launch, use `game_start(scene_path="main", wait_for_runtime=true)` or a `res://` scene path. The default is `current`. Confirm `runtime_ready` first.
+2. Record a baseline with `runtime_inspect_node`, signals or `log_read(channel="runtime")`. For appearance, view the actual image returned by `capture_screenshot(target="runtime")`. See [headless limits](../godot-control/references/verification.en.md).
+3. Choose `input_simulate(events=[...])` events by what they can demonstrate. Use `event_type` and `event_data` for each.
 
-1. Activate `playtest` with `discover_tools(request="playtest", include_schemas=true)` and record whether this test loaded it.
-2. Record whether a game is already running. Start it with `game_start(wait_for_runtime=true)` only when needed; stop only a game this test started.
-3. Capture a structured baseline with runtime_inspect_node, signals, or log_read(channel="runtime"). Reserve capture_screenshot(target="runtime") for appearance.
-4. For timing-sensitive behavior:
-   - runtime_time_control(action="freeze").
-   - Send input as one input_simulate event sequence where possible. A pressed action may span a step; release it explicitly afterward.
-   - Advance with runtime_time_control(action="step", frames=N, report=[...]), or stop on a bounded condition with action="step_until", until, and max_frames.
-   - Inspect state at the frozen stop frame before advancing again.
-5. Compare the observed state with an explicit expected value. Use screenshots for layout/appearance and structured state/logs for behavior.
-6. Always thaw in cleanup. Release held inputs, stop the game if this run started it, and release playtest with discover_tools(reset=["playtest"]) when this playtest loaded it and the next phase no longer needs it.
+| Goal | Method and limits |
+| --- | --- |
+| Button callback | `click_node` grabs focus and emits `pressed` directly. It cannot establish enabled state, unobstructed hit testing or navigation. |
+| Hits, drags, navigation | Use `click` at measured viewport coordinates, or `mouse_button` and `mouse_motion` for drags. Use `key` or `action` to check successive focus changes and activation. Simulated actions cannot validate physical gamepads or [native touch](../godot-control/references/engine-api.en.md). |
+| Text | For `send_text` check focus and text changes. For submission pass `submit=true` and verify the outcome. |
 
-Avoid blind wall-clock sleeps, coordinate guesses when click_node is available, and screenshot-only conclusions for stateful behavior. A passing playtest states the initial condition, input sequence, frame/condition bound, and final observed values.
+For timing, inspect `controlled` and `tree_paused` via `runtime_time_control(action="status")`. Preserve existing freezes. When needed, `freeze`, hold inputs across frames, then use `step` with `frames` or `step_until` with `until` and `max_frames`. Inspect the stopped frame and `report`. A false `predicate_met` means the condition was not reached. Match animation start, speed and playback position across runs. Game steps may differ from animation frame indices.
+
+Even on failure, release inputs held here, `thaw` only control acquired here, and `game_stop` only games started here. Release groups added here when done. Report start, inputs, frame or condition bounds, expected and actual results.

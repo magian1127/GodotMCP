@@ -1,6 +1,6 @@
 # Parallel sessions (multi-agent concurrency)
 
-Connect each shim session with godot_connect. Keys isolate groups/default targets, not copies of the editor scene tree/tabs; sharing a shim also shares target/groups. Pass instance for interleaved projects and sequence same-key switches/composite calls. See [instances and sessions](../../../docs/multi-instance.md) for groups and notification recovery.
+Call `godot_connect` in each shim session. Sessions isolate groups and default targets while sharing the editor’s scene tree and tabs. Clients using the same shim also share its target and groups. Pass `instance` explicitly across projects and serialize target switches and composite calls within a session. For group and notification recovery see `res://addons/godot_mcp_toolkit/docs/multi-instance.md` in the project.
 
 Multiple agents can connect to the same Godot editor at once. Instance-side serialization and scene leases govern access; still verify the returned scene and state. Increased latency can indicate contention, but is not proof that an operation succeeded.
 

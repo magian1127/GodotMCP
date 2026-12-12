@@ -9,14 +9,11 @@ GDScript examples unless the user explicitly asks for C#. When the user asks you
 build an extension, open with a one-line offer of guided design (see "Guided
 authoring mode"), then build it — the full guided flow is opt-in and never blocks.
 
-Connect this session with `godot_connect(project="<absolute Godot project path>")` before refreshing and validating extensions. Ungrouped extensions are visible after connecting; refresh and activate grouped extensions with `discover_tools(request=[extension group names], refresh_extensions=true)`. Use the host’s latest tool list; see [instances and sessions](../../docs/multi-instance.md) for notification and restart limits.
+Connect to the target editor with `godot_connect(project="<absolute project directory>")`. Confirm the path using `list_instances()`. Check existing tools before adding one and keep extension files under the target project’s `addons/<your_extension>/`, outside `addons/godot_mcp_toolkit/`. For session recovery see `res://addons/godot_mcp_toolkit/docs/multi-instance.md` in the project.
 
 ## Quick start — a complete working extension
 
-Paste this, rename the class, save it under `addons/<your_extension>/`, and
-reload (alt-tab to the editor or call `discover_tools(refresh_extensions:true)`). It registers one
-tool, `notes_write`, that writes a markdown note to a `res://` path — with a path
-guard, the required-parameter check, and both response envelopes.
+Rename the class, save this script under `addons/<your_extension>/` and follow the verification steps below. It registers `notes_write` to write Markdown under `res://` with a path guard, required parameters and success and error responses.
 
 ```gdscript
 @tool
@@ -286,16 +283,7 @@ the C# form: `references/cancellation.md`.
 
 ## Tool groups
 
-Commands registered with `.with_group()` are lazily loaded — they only become
-visible to the LLM after `discover_tools` is called. Commands without a group are
-visible after the session connects. Choose based on how specialized the tool is:
-general-purpose tools ungrouped (available after connection), niche tools grouped to reduce
-tool-list noise.
-
-When several groups are needed, load them in a **single** `discover_tools` call —
-`discover_tools(request: ["playtest", "project_config"])`, not one call per
-group. Each call fires a `tools/list_changed` notification that forces the LLM to
-re-fetch the whole tool list, so batching keeps that to one refresh.
+Use `.with_group()` for specialized commands. Ungrouped commands appear after connection and discovery. Activate grouped tools by name with `discover_tools(request=["my_tools"], refresh_extensions=true, include_schemas=true)`, substituting the registered group. A bare `discover_tools()` lists groups without activating them. Batch related groups and inspect the host’s latest tool list. A `tools/list_changed` notification alone does not confirm that the client refreshed its schemas.
 
 ## Distributable addon layout
 
@@ -338,21 +326,14 @@ registration still goes through `MCPToolkitExtension`. For AssetLib submission:
 
 ## Hot-reload behavior
 
-Extensions are monitored at runtime and changes are picked up automatically:
+After external file edits, activate `editor_ops` and call `editor_sync(file_paths=["res://addons/my_extension/tools.gd"])` with the changed `res://` paths. The editor watches files through `EditorFileSystem.filesystem_changed`. For C# follow the [build and discovery steps](references/csharp-extensions.md).
 
-- **GDScript:** save the file, then alt-tab to the editor (or call
-  `discover_tools(refresh_extensions:true)`). Detection is immediate via `EditorFileSystem.filesystem_changed`.
-- **C#:** run `dotnet build` first (the global class list only updates after a
-  rebuild), then alt-tab or call `discover_tools(refresh_extensions:true)`.
-- **Programmatic scan:** call `discover_tools(refresh_extensions:true)` to force a scan
-  without editor focus — useful when files are created externally. The watcher
-  compares method lists and re-registers on change; rapid edits debounce to one
-  rescan (500ms window).
+After adding, editing or removing a tool, call `discover_tools(refresh_extensions=true)`. Check `extension_refresh` and the latest tool list. When the command belongs to a group, request that group in the same call.
 
 > **Godot 4.2 only — editing an existing extension needs an editor restart.** On
 > 4.2 the loader reads through the editor cache (a crash-avoidance measure), so an
 > in-session **edit** to an already-loaded extension is not applied until you
-> restart the editor; `discover_tools(refresh_extensions:true)` returns a restart hint naming the
+> restart the editor; `discover_tools(refresh_extensions=true)` returns a restart hint naming the
 > changed extension. **Adding** and **removing** extensions still apply live on
 > 4.2. Godot 4.3+ applies add / edit / remove all live.
 
@@ -413,21 +394,13 @@ in the extension catalog" in the shipped `docs/extending.md`.
 
 ## Verify your extension
 
-Three checks confirm a new extension works end-to-end:
-
-1. **It loads** — register the tool, then validate GDScript (run
-   `validate_gdscript.sh` from your project root). No parse errors in the Output
-   panel, and the loader discovered the class (or `discover_tools(refresh_extensions:true)` reports it).
-2. **It registers** — the tool appears via `discover_tools` (grouped) or in the
-   tool list (ungrouped).
-3. **It works** — verify interactively: one happy-path call succeeds, one bad-input
-   call returns your error code.
+1. Activate `code_intel` and call `script_check(file_path="res://addons/my_extension/tools.gd")` with the actual GDScript path. Inspect `valid`, `diagnostics` and `log_read(channel="editor")`. For C# use the build workflow above.
+2. Refresh extensions, activate the group if needed and check the published name and input schema in the refreshed tool list.
+3. Call the tool with valid input and verify its effect. Exercise a boundary and an invalid input, checking the expected error and lack of unintended changes. Release only groups you activated for verification.
 
 ## Updating your extension
 
-- **After an edit:** hot-reload picks up added/removed tools automatically; if the
-  client hasn't noticed, call `discover_tools(refresh_extensions:true)` (see "Hot-reload behavior" for
-  the Godot 4.2 edit-restart caveat).
+- Repeat the refresh and verification steps after edits. Check `extension_refresh.hint` on Godot 4.2.
 - **After a toolkit update:** re-run the 3-step self-check, re-read the decision
   table for new `mark_*` / `with_*` verbs, and re-check your `min`/`max` Godot
   gates against newly-supported versions.
@@ -496,7 +469,7 @@ autonomous run on a human interview.
 | Compile error / "inferred as Variant" on a `:=` | `:=` can't infer from **any** Variant source — `params[...]`, a Variant-returning call like `MCPToolkitError.require`, an untyped-Array element | Type the local: `var x: String = params["x"]`, `var missing: Variant = MCPToolkitError.require(...)`. Never `:=` from a Variant. |
 | Command rejected at load time | Using a reserved namespace | Choose a custom namespace (e.g., `mytools.action`) |
 | Registered `notes.write` but the tool list shows `notes_write` | The server maps the wire name `a.b` to the MCP tool name `a_b` | Expected — register with the dot, call with the underscore |
-| Grouped tool not visible to LLM | Grouped tools load on demand | User (or agent) calls `discover_tools` |
-| Hot-reload not detecting changes | Editor not focused after an external edit | Alt-tab to the editor or call `discover_tools(refresh_extensions:true)` |
-| New tool not surfaced after registering | Some MCP clients cache the tool list | Call `discover_tools(refresh_extensions:true)`; if the client still doesn't show it, run `/mcp` reconnect. |
+| Grouped tool not visible to LLM | Grouped tools load on demand | Activate its registered group with `discover_tools(request=["my_tools"])` |
+| Changes missing after an external edit | Stale files or assembly | Run `editor_sync` from `editor_ops`, rebuild C# if needed and refresh extensions |
+| New tool missing after registration | Stale client tool list | Refresh extensions, check group activation and use the host’s reconnect action if needed |
 | Tool returns a blank image or junk data when headless | Needs a rendered viewport, running game, or native UI | Guard with `DisplayServer.get_name() == "headless"` → return `HEADLESS_UNSUPPORTED` |

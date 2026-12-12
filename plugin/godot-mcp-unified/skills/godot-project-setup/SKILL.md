@@ -1,21 +1,22 @@
 ---
 name: godot-project-setup
-description: 为 Godot 4 项目安装、更新或重新连接 Godot MCP Unified；验证 Godot 可执行文件，复制并启用编辑器插件，构建本地 MCP 桥接，或根据随附模板创建项目。适用于设置、部署、工具缺失、插件缺失、连接/认证/端口失败或新建 Godot 项目。
+description: 新建 Godot 4 模板项目，核对引擎和本地桥接，安装、更新或重连 Godot MCP Unified，排查插件、工具发现、认证和端口问题。已有工程的游戏设置用 godot-control。
 ---
 
 语言：中文 | [英文版](SKILL.en.md)
 
-# Godot 项目设置
+# Godot 项目与 MCP 接入
 
-使用相对于本技能目录解析的随附安装程序 `../../scripts/install-godot-project.ps1`。
+先区分缺少工具组、编辑器未启动和插件未安装。仅看到 `godot_connect` 时先连接目标。连接后缺少编辑工具时先用 `discover_tools(request=["scene_edit"])`，再查[工具发现与恢复](../godot-control/references/tool-routing.md)。确认插件存在、启用状态和编辑器路径后再决定是否需要安装。只处理用户指定的项目。
 
-1. 解析确切的目标目录，并确认其中包含 `project.godot`，除非用户要求根据随附模板新建项目。
-2. 优先使用明确指定的 Godot 可执行文件。本软件包验证过的目标是 Godot 4.7.2 stable（.NET/mono 版）；应验证 `--headless --version`，不要相信文件名。本机路径写在仓库根 `.env` 的 `GODOT_EXECUTABLE`（模板见 `.env.example`），不要写进文档。
-3. 使用 `-ProjectPath`、`-GodotExecutable` 和可选的 `-Template` 运行安装程序。它会构建桥接，在替换前备份现有插件，复制 `addons/godot_mcp_toolkit`，启用插件入口，并执行无头编辑器加载。
-4. 确认编辑器输出包含 `[MCPServer] listening`，机器注册表指向同一个规范项目路径，且桥接可以完成认证。仅有端口不能证明身份。
-5. 确认客户端使用随包 `godot-mcp-shim` 的 stdio 入口；升级后删除旧的 HTTP 直连条目。shim 自行读取 daemon token，并生成自己的会话 UUID。
-6. 调用 `godot_connect(project="<Godot 项目绝对路径>")`，确认工具面展开后用 `list_instances`、`scene_get_tree` 做只读探针。`project_get_settings` 需先激活 `project_config`。
+## 核对版本与路径
 
-区分配置已启用、MCP 握手成功、真实编辑器调用成功。程序客户端成功不能证明当前聊天的原生工具列表已更新。若宿主仍显示旧工具面，核对其发现能力，使用它实际提供的重连方式；部分宿主需要新会话才能应用配置变更。
+- 对指定可执行文件运行 `--headless --version`。未指定时可用仓库根 `.env` 的 `GODOT_EXECUTABLE`，核对它与目标编辑器的版本是否一致。对照项目特性、C# 的 .NET 编辑器与 `Godot.NET.Sdk`。升级到 4.8 时查[本机文档](../godot-control/references/engine-api.md)和插件 `docs/compatibility.zh-CN.md`。单条版本警告不足以判定连接失败。
+- 先解析技能目录的真实路径，再从真实目录向上两级定位插件包。确认 `scripts/install-godot-project.ps1` 与平台对应的 `server-dotnet/publish/<rid>/godot-mcp-shim[.exe]` 存在。安装器默认写项目配置，依赖已发布的程序。
+- 检查目标 `addons/godot_mcp_toolkit` 和父目录的链接。对共享真源的 junction 或符号链接保留原样，避免镜像覆盖。普通安装替换前确认有时间戳备份。
 
-不要安装到发现的每一个 Godot 项目中。只操作用户纳入范围的项目或项目集合。没有安装程序生成的带时间戳备份时，不要覆盖现有插件。
+## 安装与验证
+
+安装器参数为 `-ProjectPath`、`-GodotExecutable`。已有项目应包含 `project.godot`。仅对新目录或空目录使用 `-Template`，可选 `empty`、`default`、`2d-platformer`、`3d-fps`。保留无关配置。客户端应通过 stdio 启动 shim，由它处理会话和令牌。
+
+安装器的无头检查结束即退出。用运行中的目标编辑器核对 `[MCPServer] listening`、注册路径和认证，再用 `godot_connect(project="<项目绝对路径>")`、`list_instances`、`scene_get_tree` 验证。分别报告配置、连接和当前宿主实际可用的工具。

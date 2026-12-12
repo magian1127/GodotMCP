@@ -1,8 +1,8 @@
 interface:
   display_name: "Godot 控制"
-  short_description: "通过 MCP 构建、编辑并控制 Godot 项目的编辑器和运行时"
+  short_description: "检查或编辑 Godot 4 场景、节点、脚本、资源与玩法"
   brand_color: "#478CBF"
-  default_prompt: "使用 $godot-control 检查此 Godot 项目并实现请求的变更。"
+  default_prompt: "使用 $godot-control 确认目标场景，按项目约定实现请求的变更。"
 
 dependencies:
   tools:

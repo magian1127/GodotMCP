@@ -6,8 +6,8 @@ extends RefCounted
 ## 引擎版本进行比较,用于按命令的最低/最高 Godot 版本要求做门控;
 ## 另有 read_plugin_version(),读取工具集自己的 plugin.cfg。
 
-## 已测试的最新版本。高于此版本的仍可运行,但会记录一条提示。
-const GODOT_TESTED_MAX_VERSION := "4.7.0"
+## 已测试的最新版本。启动提示只比较主、次版本，同系列的补丁更新不触发提示。
+const GODOT_TESTED_MAX_VERSION := "4.8.0"
 
 
 ## 在 `godot --headless`(无显示服务器)下运行时为真。

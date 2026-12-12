@@ -2,8 +2,6 @@ Language: English | [中文](testing.md)
 
 # Writing Godot tests
 
-When the user asks for tests around a script, first inspect whether the project actually uses GUT, GdUnit4, or another framework. Read the target script and nearby tests, then follow the repository's directory, base-class, naming, and assertion conventions.
+Read the code and nearby tests first. Follow the project's existing GUT, GdUnit4, SceneTree, .NET or other framework, directory layout, base classes and assertion style.
 
-Create or patch the test with Codex workspace file tools. Cover the requested public behavior, boundary inputs, and failure paths; do not mechanically generate shallow tests for every method. Call `editor_sync` after editing, run `script_check` on relevant GDScript, and use `lsp_diagnostics(scope="project")` for cross-file impact. When the repository provides a test command, run the narrowest relevant command and report its observed result.
-
-Connect the MCP session first. External-edit refresh requires editor_ops; script_check/LSP require code_intel. include_schemas alone does not activate either group.
+Patch tests with workspace tools to cover the target behavior, boundaries and failure paths. A regression case should expose the original issue. Follow project rules for the narrowest relevant test command and report actual results. See [verification](verification.en.md) for language checks and editor sync. Use godot-playtest when interaction is required.

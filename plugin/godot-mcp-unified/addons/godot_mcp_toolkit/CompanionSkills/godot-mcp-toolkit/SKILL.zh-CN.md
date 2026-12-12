@@ -1,64 +1,40 @@
 ---
 name: godot-mcp-unified
-description: >
-  通过 Godot MCP Unified 构建、检查、调试和游玩测试 Godot 4 项目。
-  覆盖当前合并后的工具面、按需组生命周期、安全规则和证据闭环。
+description: 通过 Godot MCP Unified 检查和编辑 Godot 4 项目，诊断 GDScript 与 C# 故障，验证玩法及界面交互。
 ---
 
 [英文原文](SKILL.md)
 
 # Godot MCP Unified
 
-通过足够小的工具面驱动实时编辑器，并让项目停留在已验证状态。
+遵循用户和项目约定。可以从文件定位的静态修改优先直接补丁式编辑 `.tscn`、`.tres` 或脚本，核对差异即可，无需连接或同步。若同一场景有未保存修改，先保护现场。不要让旧标签页覆盖文件改动。
 
-## 工具面生命周期
+## 需要 MCP 时再连接
 
-先调用 `godot_connect(project="<Godot 项目绝对路径>", groups=[...])`。未连接时只有入口，连接后是 9 个核心工具加本会话激活的组，共 17 个内置组。用 `discover_tools(request=[组名], include_schemas=true)` 按阶段加载，普通工作不超过 3 个组，跨领域任务可暂用 5 个。用 `discover_tools(reset=[...])` 释放不再需要的组；只传 `include_schemas=true` 不会激活。
+1. 定位 `project.godot`，用 `godot_connect(project="<项目绝对目录>")` 连接，再用 `list_instances()` 核对路径和版本。跨项目调用显式传 `instance`。连接前只有 `godot_connect`。
+2. 九个核心工具包括入口、`discover_tools`、`list_instances`、`list_operations`、`scene_get_tree`、`scene_query`、`node_inspect`、`log_read` 和 `capture_screenshot`。修改前先检查当前场景。
+3. 用 `discover_tools(request=["scene_edit"], include_schemas=true)` 按需激活，单传 `include_schemas=true` 只浏览。参数以最新工具列表为准。仅释放本次加载的组，如 `discover_tools(reset=["scene_edit"])`。
 
-新增、编辑或删除项目扩展后使用 `discover_tools(refresh_extensions:true)`。Godot 4.2 修改已有扩展时可能需要重启编辑器；检查 `extension_refresh.hint`。
-
-服务器只有以 `GODOT_MCP_UNSAFE=1` 启动时才会暴露 `unsafe` 组。仅在用户明确授权且类型化工具无法表达当前操作时启用。
-
-工具列表、连接恢复与当前实现边界见 [多实例与会话](../../docs/multi-instance.zh-CN.md)。当前 `include_schemas=true` 对部分常驻工具只返回名称；以激活后的最新工具列表 schema 为准。多项目交错调用显式传 `instance`。
-
-## 当前路由
-
-| 目标 | 工具或工具组 |
+| 任务 | 工具组与检查要点 |
 |---|---|
-| 检查场景 | `scene_get_tree`、`scene_query`、`node_inspect`；几何布局加载 `scene_edit` |
-| 编辑节点 | `scene_create_node`、`node_manage`、`node_set_property`、`node_set_script`、`scene_delete_node` |
-| 编辑项目文件 | 使用宿主的文件读取/补丁工具，然后加载 `editor_ops` 并调用 `editor_sync` |
-| 项目配置 | 加载 `project_config` 使用设置、autoload、层名和输入映射；节点组用 `scene_edit` |
-| 素材与资源 | `assets`；删除用 `cleanup`，用户数据用 `user_data` |
-| 运行时与游玩测试 | `game_start`、`runtime_inspect_node`、`input_simulate`、`capture_screenshot`、`log_read`；时间/动画控制加载 `playtest` |
-| GDScript 智能 | 加载 `code_intel` 使用 `script_check`、`lsp_*`、`classdb_query` |
-| 调试器 | `log_read`；加载 `debugger` 使用 `debug_inspect`、断点和继续执行 |
-| 3D、Tile 与动画 | 加载最窄的领域组；使用 `scene_create_3d`、`tileset_edit` 和 `spriteframes_create`，不再使用旧的逐动作工具 |
+| 编辑场景 | `scene_edit` 管理节点、布局、脚本与保存。`scene_create` 后调用 `scene_open`，核对活动场景，改完用 `editor_save_scene`。 |
+| 刷新文件 | 需要编辑器识别外部改动时加载 `editor_ops`，以 `res://` 路径调用 `editor_sync(file_paths=["res://main.gd"])`。同步成功不保证打开的场景已重载。 |
+| 检查 GDScript | `code_intel` 的 `script_check(file_path="res://main.gd")` 需连接编辑器。查看 `valid` 和 `diagnostics`。跨文件诊断用 `lsp_diagnostics(scope="project")`，引擎 API 用 `classdb_query`。 |
+| 构建 C# | 按项目约定加载 `build_csharp`，先调用 `editor_build_csharp`，再用 `editor_build_csharp_wait` 查看 `status`、`ok` 和 `alc.status`。`running` 表示尚未结束。 |
+| 调试 | 读 `log_read(channel="editor")` 或 `log_read(channel="runtime")`。在 `debugger` 组用 `debug_inspect(mode="state")` 或 `mode="breakpoints"`。`debug_set_breakpoint` 仅支持内置编辑器的 `.gd` 文件。用 `debug_continue` 继续执行。C# 用 .NET 调试器。 |
+| 测试玩法 | `playtest` 包含启停、输入、运行时检查、时间与动画播放控制。`node_set_property` 和 `signal_emit` 默认作用于编辑器，操作游戏须传 `channel="runtime"`。 |
+| 配置与创作 | 按需选择 `project_config`、`signals`、`assets`、`art_fx`（含主题）、`world_3d`、`tilemap`、`animation` 和 `audio`。 |
+| 管理文件 | `user_data` 操作 `user://`。`cleanup` 关闭场景或删除项目文件。删除范围不明时先用 `project_delete(path="res://old.tscn", dry_run=true)` 预览。 |
 
-只有需要详细的 `input_simulate` 事件载荷时才阅读 [input-events.md](references/input-events.md)。多个智能体或编辑器实例共享项目时阅读 [parallel-sessions.md](references/parallel-sessions.md)。发送 Godot 引擎值或嵌套资源时阅读 [type-wrappers.md](references/type-wrappers.md)。
+## 验证玩法
 
-## 创作闭环
+- 记录游戏是否已在运行。`game_start(if_running="return", runtime_poll=true)` 只探测。主场景用 `game_start(scene_path="main", wait_for_runtime=true)`，省略 `scene_path` 默认运行当前场景。输入前确认 `runtime_ready`。遇 `HEADLESS_UNSUPPORTED` 标明待验交互。
+- 用 `runtime_inspect_node(node_path="/root/Main")` 对比[`input_simulate` 输入](references/input-events.zh-CN.md)前后的读数，路径按实际替换。用日志检查报错，用 `capture_screenshot(target="runtime")` 检查外观。
+- 时序先查 `runtime_time_control(action="status")`。已有 `controlled` 会话时保留原状。否则 `freeze` 冻结，再用 `step` 配 `frames` 或 `step_until` 配 `until` 与 `max_frames` 推进。停帧后检查 `frames_advanced` 和 `predicate_met`，达到帧数上限也可能返回成功。
+- 即使失败也要释放本次按住的输入。仅用 `thaw` 解除自己发起的冻结，仅用 `game_stop` 停止自己启动的游戏。保留无关修改，说明实测结果与待验项。
 
-1. 解析准确项目，并检查当前场景和项目状态。
-2. 只加载缺失的工具组，执行最小的类型化修改；重复编辑使用批量输入。
-3. 显式保存编辑场景；宿主侧文件变更后调用 `editor_sync`。
-4. 对变更后的 GDScript 运行 `script_check`，跨文件修改使用 `lsp_diagnostics(scope="project")`。
-5. 行为发生变化时运行或游玩测试。逻辑使用结构化状态/日志证据，外观使用截图。
-6. 恢复运行时状态，只停止本次启动的会话，并释放不再需要的工具组。
+## 恢复与操作范围
 
-## 确定性游玩测试
+写入超时先查现状。保留路径保护，核对外部导入和项目设置变更的范围。只有用户明确授权、专用工具无法表达操作且 daemon 以 `GODOT_MCP_UNSAFE=1` 启动时，才能使用 `unsafe`。
 
-激活 `playtest` 后从 `game_start(wait_for_runtime=true)` 开始。使用 `runtime_inspect_node` 和 `log_read` 捕获结构化基线。时间敏感行为使用 `runtime_time_control` 冻结和推进；尽量把输入作为一个有界的 `input_simulate` 序列发送。`capture_screenshot(target="runtime")` 只用于视觉证据。清理时始终解除冻结并释放按住的输入。
-
-## 安全与错误
-
-- 保留无关的用户编辑和活动场景。
-- 将 `project_delete`、递归删除、项目设置、外部素材导入、`node_call_method` 和 `execute_code` 视为重要后果操作。
-- 删除类型或范围不明显时，先调用 `project_delete(dry_run=true)`。
-- 文件路径保持在 `res://` 或预期的 `user://` 范围内，并保留服务端守卫。
-- `GAME_NOT_RUNNING`：检查 `log_read(channel="auto")`，修复错误后再启动。
-- `NOT_FOUND`：重试前检查 `scene_get_tree`、`scene_query`、`asset_query` 或工作区。
-- `COMPILATION_FAILED`：调用 `editor_sync`，再运行 `script_check` 和 `log_read(channel="editor")`。
-- 串行修改排队后超时可能表示修改已经执行；重试前先检查状态。
-
-完成条件是：编辑器状态已保存、相关诊断干净、观察到的编辑器/运行时行为符合请求，并已清理临时会话和加载的工具组。
+修改扩展后用 `discover_tools(refresh_extensions=true)`，查看 `extension_refresh.hint`。按需查阅[并行会话](references/parallel-sessions.zh-CN.md)和[类型包装](references/type-wrappers.zh-CN.md)。连接恢复见项目内的 `res://addons/godot_mcp_toolkit/docs/multi-instance.zh-CN.md`。

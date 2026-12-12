@@ -1,8 +1,8 @@
 interface:
   display_name: "Godot 调试"
-  short_description: "诊断、修复并验证 Godot 编辑器、脚本和运行时故障"
+  short_description: "定位 Godot 启动警告、构建错误、崩溃和运行时回归"
   brand_color: "#478CBF"
-  default_prompt: "使用 $godot-debug 复现此 Godot 故障、找出原因、修复问题，并验证同一案例。"
+  default_prompt: "使用 $godot-debug 根据现场日志定位问题，按请求修复并复查。"
 
 dependencies:
   tools:

@@ -1,21 +1,22 @@
 ---
 name: godot-project-setup
-description: Install, update, or reconnect Godot MCP Unified for a Godot 4 project; validate the Godot executable, copy and enable the editor addon, build the local MCP bridge, or create a project from the bundled templates. Use for setup, deployment, missing tools, missing addon, connection/auth/port failures, or a new Godot project.
+description: Create Godot 4 projects from templates, verify the engine and local bridge, install, update or reconnect Godot MCP Unified, and resolve addon, tool discovery, authentication or port issues. Use godot-control for gameplay settings.
 ---
 
 Language: English | [中文](SKILL.md)
 
-# Godot Project Setup
+# Godot projects and MCP setup
 
-Use the bundled installer at ../../scripts/install-godot-project.ps1, resolved relative to this skill.
+Distinguish missing groups, a stopped editor and a missing addon. If only `godot_connect` is visible, connect first. For missing editing tools try `discover_tools(request=["scene_edit"])` and check [discovery and recovery](../godot-control/references/tool-routing.en.md). Check plugin presence, enablement and the editor path before installing. Limit work to requested projects.
 
-1. Resolve the exact target directory and confirm it contains project.godot, unless the user requested a new project from a bundled template.
-2. Prefer the explicit Godot executable. The validated target for this package is Godot 4.7.2 stable (.NET/mono build); verify --headless --version rather than trusting the filename. Local paths belong in the repository-root `.env` under `GODOT_EXECUTABLE` (see `.env.example`), never in docs.
-3. Run the installer with -ProjectPath, -GodotExecutable, and optional -Template. It builds the bridge, backs up an existing addon before replacement, copies addons/godot_mcp_toolkit, enables the plugin entry, and performs a headless editor load.
-4. Confirm the editor output contains [MCPServer] listening, the machine registry points to the same canonical project path, and the bridge can authenticate. A port alone is not identity proof.
-5. Confirm the client uses the bundled `godot-mcp-shim` stdio entry; remove old direct-HTTP entries after upgrading. The shim reads the daemon token and generates its session UUID.
-6. Call `godot_connect(project="<absolute Godot project path>")`. Confirm expansion, then probe with `list_instances` and `scene_get_tree`. Activate `project_config` before `project_get_settings`.
+## Version and paths
 
-Distinguish enabled configuration, a successful handshake, and a successful real-editor call. A programmatic client’s success does not prove the current chat refreshed its native list. Check the host’s discovery support and use its actual reconnect action; some hosts apply configuration changes in a new session.
+- Probe the requested executable with `--headless --version`. When falling back to `GODOT_EXECUTABLE` in the repository’s `.env`, check it matches the target editor version. Check project features, the .NET editor and `Godot.NET.Sdk` for C#. For 4.8 upgrades consult [local docs](../godot-control/references/engine-api.en.md) and the addon's `docs/compatibility.md`. A version warning alone does not establish a connection failure.
+- Resolve the skill directory's real path before going up two levels to the plugin root. Locate `scripts/install-godot-project.ps1` and the platform's `server-dotnet/publish/<rid>/godot-mcp-shim[.exe]`. Default project config generation requires prepublished binaries.
+- Check the destination `addons/godot_mcp_toolkit` and its parents for links. Preserve junctions or symlinks to shared sources and avoid mirroring over them. Confirm timestamped backups before replacing a regular installation.
 
-Do not install into every discovered Godot project. Touch only the project or project set the user placed in scope. Do not overwrite an existing addon without the installer's timestamped backup.
+## Install and verify
+
+Pass `-ProjectPath` and `-GodotExecutable`. Existing projects should contain `project.godot`. Use `-Template` only in a new or empty directory with `empty`, `default`, `2d-platformer` or `3d-fps`. Preserve unrelated configuration. The client starts the stdio shim, which handles sessions and tokens.
+
+The headless installation check exits. With a live editor, verify `[MCPServer] listening`, registered project path and authentication. Probe `godot_connect(project="<absolute project path>")`, `list_instances` and `scene_get_tree`. Report configuration, connection and actual tools visible to the current host separately.

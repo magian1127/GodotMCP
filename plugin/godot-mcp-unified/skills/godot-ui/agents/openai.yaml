@@ -1,14 +1,14 @@
 interface:
   display_name: "Godot UI"
-  short_description: "创建并样式化 Godot 菜单、HUD、背包与对话系统等游戏 UI"
+  short_description: "设计 Godot 界面布局、主题、文字显示和手柄焦点导航"
   brand_color: "#478CBF"
-  default_prompt: "使用 $godot-ui 按本技能的节点层级、主题与响应式布局模式搭建此 Godot 界面，并用游玩测试验证。"
+  default_prompt: "使用 $godot-ui 按项目约定改进界面，静态调整优先直接修改场景或主题文件。"
 
 dependencies:
   tools:
     - type: "mcp"
       value: "godot"
-      description: "本地 Godot 场景、节点、主题与运行时验证工具"
+      description: "需要实时编辑或运行验证时使用的 Godot 工具"
       transport: "stdio"
 
 policy:

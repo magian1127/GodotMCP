@@ -4,6 +4,7 @@ extends RefCounted
 const EditorLocale := preload("res://addons/godot_mcp_toolkit/ui/editor_locale.gd")
 const Dock := preload("res://addons/godot_mcp_toolkit/ui/dock/dock.gd")
 const InfoDialog := preload("res://addons/godot_mcp_toolkit/ui/dock/ext/info_dialog.gd")
+const VersionUtils := preload("res://addons/godot_mcp_toolkit/versioning/mcp_version_utils.gd")
 
 var _failures := 0
 
@@ -74,6 +75,7 @@ func run() -> void:
 			"Godot MCP Unified — 信息 / 帮助",
 			"已注册工具",
 			"2 个插件端命令",
+			"已测试至 Godot %s" % VersionUtils.GODOT_TESTED_MAX_VERSION,
 		], [
 			"Server Status",
 			"Listening on 127.0.0.1:6550 (default)",
@@ -98,6 +100,7 @@ func run() -> void:
 			"Companion Skills",
 			"Info / Help",
 			"Registered Tools",
+			"Tested through Godot %s" % VersionUtils.GODOT_TESTED_MAX_VERSION,
 		], [
 			"服务器状态",
 			"正在监听",

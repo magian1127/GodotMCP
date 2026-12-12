@@ -5,10 +5,10 @@ Tool visibility also depends on session/groups: connect first, load code_intel f
 **Minimum supported:** Godot 4.2  
 **Full functionality:** Godot 4.5+  
 **Recommended:** Godot 4.5+  
-**Tested up to:** Godot 4.7.0
+**Tested up to:** Godot 4.8.0
 
-Future Godot versions (4.8+) are not blocked. The plugin runs normally on
-untested versions and logs a startup warning.
+The plugin starts without a version warning on Godot 4.8.x.
+On Godot 4.9 or later it logs a warning and continues loading.
 
 ## Version tiers
 
@@ -18,8 +18,9 @@ untested versions and logs a startup warning.
 | **4.2**       | Core          | All tools work; some UI degradation (see below) |
 | **4.3**       | Core          | TileMapLayer support added (tilemap tool auto-detects) |
 | **4.4**       | Full UI       | Toast notifications added (`EditorInterface.get_editor_toaster()` is 4.4+) |
-| **4.5+**      | Full          | All tools and UI features available |
-| 4.8+ (future) | Expected      | `has_method()` guards are forward-compatible; startup warning only |
+| **4.5–4.7**   | Full          | All tools and UI features available |
+| **4.8**       | Tested on Windows | Godot 4.8.0 .NET, editor startup, MCP connection, scene tree and log reads, headless script loading |
+| 4.9+          | Untested      | The startup warning does not block the plugin |
 
 ## Tool compatibility matrix
 
@@ -374,7 +375,7 @@ but the Plugins toggle removes both entries correctly and is the supported path.
 
 ## Headless mode (`--headless`)
 
-**Tested:** Godot 4.2.0, 4.2.2, 4.3.0, 4.4.1, 4.5.0, 4.5.2, 4.6.2, 4.7.0 on Windows.
+**Tested:** Godot 4.2.0, 4.2.2, 4.3.0, 4.4.1, 4.5.0, 4.5.2, 4.6.2, 4.7.0 and 4.8.0 on Windows.
 
 When Godot runs with `--headless --editor`, the plugin loads, the WebSocket
 server starts, and the vast majority of tools function identically to GUI mode.
@@ -469,13 +470,11 @@ warns when it does not). Full diagnosis is in
 
 ## Forward compatibility
 
-The `has_method()` + `call()` pattern is inherently forward-compatible.
-When Godot 4.8 (or later) adds new methods, `has_method()` returns `true`
-and the call succeeds — no plugin update needed for the guarded code paths.
-
-A `GODOT_TESTED_MAX_VERSION` constant (currently `"4.7.0"`) controls the startup
-warning threshold. Versions above this emit a `push_warning()` but do not
-restrict any functionality.
+The plugin checks optional APIs with `has_method()` before calling them.
+At startup it compares the engine's major and minor versions with
+[`GODOT_TESTED_MAX_VERSION`](../versioning/mcp_version_utils.gd).
+Only a higher major or minor version triggers `push_warning()`.
+Patch releases share the same threshold.
 
 ## Data format notes
 

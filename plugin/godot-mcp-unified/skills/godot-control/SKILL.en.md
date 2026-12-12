@@ -1,37 +1,27 @@
 ---
 name: godot-control
-description: Control and edit Godot 4 projects through the Godot MCP Unified editor/runtime bridge. Use for scenes, nodes, scripts, resources, project settings, UI, 2D/3D authoring, or game-development changes. Route reported failures to godot-debug, gameplay verification to godot-playtest, installation to godot-project-setup, and new MCP tools to godot-mcp-extension.
+description: Inspect or edit Godot 4 scenes, nodes, scripts, resources, settings and 2D/3D gameplay in files or via MCP. Use godot-ui for interface work, godot-debug for failures and godot-playtest for playthroughs.
 ---
 
 Language: English | [中文](SKILL.md)
 
-# Godot Control
+# Godot project editing
 
-First select this session’s target with `godot_connect(project="<absolute Godot project path>")`. Before connecting, only the entry tool exists; afterward nine core tools are available. Activate other capabilities with `discover_tools(request=[group names], include_schemas=true)`. Pass `instance` when interleaving projects. See [tool routing](../godot-control/references/tool-routing.en.md) for schemas and recovery.
+Locate `project.godot` and follow the user's request and project conventions. **Prefer direct workspace edits when the files determine the change.** Patch the relevant `.tscn`, `.tres` or script. Preserve unrelated edits, IDs and references. Check the diff. A file-only task needs no MCP connection, editor launch, sync or editor save.
 
-Drive the live editor through MCP and leave the project in a verified state.
+If the same scene has unsaved editor changes, protect them before writing. Do not mix writers. Never save a stale editor tab over a disk change. `editor_sync` alone cannot prove an open scene was reloaded.
 
-## Establish the target
+## When using the live editor
 
-1. Locate the intended project.godot on disk. Treat registry entries as discovery hints, not proof that a project still exists.
-2. Confirm addons/godot_mcp_toolkit/plugin.cfg exists and that the matching editor instance is connected. If either is missing, use godot-project-setup.
-3. Read the current scene/project state before changing it. Preserve unrelated user edits and open-scene state.
+Use this path for explicit MCP requests, live state, editor UndoRedo or runtime inspection. For verification alone, inspect the result without replaying the edit.
 
-## Work through the smallest capable surface
+1. Use `godot_connect(project="<absolute project path>")` and check the active scene. Pass `instance` across projects. See [groups and recovery](references/tool-routing.en.md) for missing tools. Use godot-project-setup for connection or installation issues.
+2. Prefer dedicated tools and batch edits. Use `res://` paths. Check `if_exists` and any returned existing object. Choose `replace` only when needed.
+3. For editor changes, use `scene_edit`. Follow `scene_create` with `scene_open` and confirm the target. Save intended editor changes with `editor_save_scene` when safe and read back. Refresh external edits with `editor_sync` in `editor_ops` only when needed.
+4. Follow project rules for [verification](references/verification.en.md), distinguishing GDScript checks from C# builds. Release only groups added here that are no longer needed.
 
-Start with the core tools after connecting. Activate this phase’s groups with `discover_tools(request=[group names], include_schemas=true)` and track groups this skill loaded. `include_schemas=true` alone browses without activating. Keep at most three groups active, or five temporarily for a cross-domain task. Release groups the next phase no longer needs with `discover_tools(reset=[...])`.
+## As needed
 
-- Prefer a purpose-built tool over execute_code.
-- Use Codex workspace file tools to read and patch scripts; load `editor_ops` for `editor_sync` and `code_intel` for `script_check`.
-- Use a tool's batch input for repeated operations instead of many single calls.
-- Send project files as canonical res:// paths and save edited scenes explicitly.
-- For create operations, choose if_exists deliberately. Default to returning the existing object; replace only when the requested final state requires replacement.
-- Let the toolkit own scene serialization and UndoRedo. Do not hand-edit .tscn files while the editor is managing that scene.
-
-Read [placeholder-assets.md](references/placeholder-assets.md) for deterministic placeholder textures or sounds. Read [testing.md](references/testing.md) when the user asks to write tests.
-
-## Close the loop
-
-Read [verification.md](references/verification.md) and verify in proportion to the change. A normal authoring change is complete only when the affected scene/resource is saved, changed scripts validate, the project can run or the headless limitation is explicit, and observed editor/runtime state matches the request.
-
-For destructive operations, arbitrary expressions, external assets, or project-setting changes, read [security.md](references/security.md) before the call. The unsafe group is discoverable only when the server starts with GODOT_MCP_UNSAFE=1; use that switch only for the currently authorized operation when typed tools cannot express it.
+- For API differences and 4.8 features such as scene painting, 3D trails and texture streaming, see [local class reference](references/engine-api.en.md). Use godot-mcp-extension for new project-specific MCP tools.
+- Read [placeholder textures and sounds](references/placeholder-assets.en.md) or [writing tests](references/testing.en.md) for those tasks.
+- Check [safety boundaries](references/security.en.md) before deletion, external imports, settings changes or arbitrary code. Keep `unsafe` off when a dedicated tool suffices.

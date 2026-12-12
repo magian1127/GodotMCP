@@ -63,11 +63,9 @@ registry.Call("add", "namespace.action", callable, opts);
 
 ## 发现工作流（C# 需要构建）
 
-1. 从项目根目录运行 `dotnet build`（或在编辑器中点击 **Build**）。
-2. 这会生成程序集并更新 `global_script_class_cache.cfg`。
-3. 切回编辑器（会触发文件系统扫描），或调用 `discover_tools(refresh_extensions:true)`。
-
-无需重启编辑器——热重载监视器会在重新构建后检测到类变更。如果扩展仍未出现：确认文件名与类名一致，确认存在 `[Tool]` 与 `[GlobalClass]`，并检查 `.godot/global_script_class_cache.cfg` 中是否出现该类。
+1. 按项目约定构建。在已连接的 .NET 编辑器中激活 `build_csharp`，调用 `editor_build_csharp` 后用 `editor_build_csharp_wait` 等待。检查 `status`、`ok` 和 `alc.status`。若仍在运行则继续等待。也可使用项目指定的 `dotnet build` 命令。
+2. 构建成功后激活 `editor_ops` 并调用 `editor_sync`。检查编辑器日志里的加载错误。编译成功后仍需确认编辑器已加载新程序集。
+3. 调用 `discover_tools(refresh_extensions=true)`，如有分组则同时请求该组。在最新工具列表核对参数定义。未找到工具时检查文件名、类名、`[Tool]`、`[GlobalClass]` 与 `.godot/global_script_class_cache.cfg` 中的类记录。
 
 ## 取消（C#）
 

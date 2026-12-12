@@ -4,6 +4,8 @@
 
 工具可见性也取决于会话和组：先连接，检查/LSP 加载 code_intel，以最新 tools/list 为准。引擎支持不等于已暴露工具。见 [multi-instance.zh-CN.md](multi-instance.zh-CN.md)。
 
+**已测试至 Godot 4.8.0**。Godot 4.8.x 启动时不会出现版本警告。Godot 4.9 及以上版本会显示警告，插件仍会继续加载。
+
 ## 版本层级
 
 | Godot 版本 | 支持级别 | 说明 |
@@ -12,8 +14,9 @@
 | **4.2** | 核心 | 所有工具可用；部分 UI 降级（见下文） |
 | **4.3** | 核心 | 新增 TileMapLayer 支持（tilemap 工具自动检测） |
 | **4.4** | 完整 UI | 新增 Toast 通知（`EditorInterface.get_editor_toaster()` 从 4.4 起可用） |
-| **4.5+** | 完整 | 所有工具和 UI 功能可用 |
-| 4.8+（未来） | 预计 | `has_method()` 保护向前兼容；启动时仅警告 |
+| **4.5–4.7** | 完整 | 所有工具和 UI 功能可用 |
+| **4.8** | 已在 Windows 验证 | Godot 4.8.0 .NET，验证了编辑器启动、MCP 连接、场景树与日志读取、无头脚本加载 |
+| 4.9+ | 未测试 | 启动时显示警告，插件仍会加载 |
 
 ## 工具兼容性矩阵
 
@@ -104,6 +107,8 @@ Godot 4.2 可能仍把 `addons/godot_mcp_toolkit/icon.svg.import` 及其烘焙�
 
 ## 无头模式（`--headless`）
 
+在 Windows 验证过 Godot 4.2.0、4.2.2、4.3.0、4.4.1、4.5.0、4.5.2、4.6.2、4.7.0 和 4.8.0。
+
 ### 检测
 
 使用 `DisplayServer.get_name() == "headless"`。需要显示器的工具应返回 `HEADLESS_UNSUPPORTED`，而不是空结果。
@@ -152,7 +157,7 @@ godot --headless --editor --path /path/to/project &
 
 ## 向前兼容
 
-未来 Godot 版本由 `has_method()` 保护和能力检查覆盖；未知能力会在启动时警告，而不会阻止其余工具加载。新版本仍应使用完整验证矩阵进行回归测试。
+插件通过 `has_method()` 检查可选接口是否可用。启动时，引擎的主版本或次版本大于 [`GODOT_TESTED_MAX_VERSION`](../versioning/mcp_version_utils.gd) 对应的版本时，插件才会调用 `push_warning()`。同系列的补丁更新不会触发这条警告。
 
 ## 数据格式说明
 

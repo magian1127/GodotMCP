@@ -1,39 +1,29 @@
 [英文原文](input-events.md)
 
-# `input_simulate` 事件参考
+# `input_simulate` 事件
 
-`input_simulate` 将输入注入**正在运行的游戏**（需要 `game_start`）。
+激活 `playtest` 并确认 `runtime_ready`。`events` 接受单个事件对象或非空数组。默认摘要包含计数与 `last_event`。逐个核对事件时传 `summary=false`，查看 `results`。
 
-## 事件结构
+```json
+{
+  "events": [
+    {"event_type":"action","event_data":{"action":"ui_accept","pressed":true}},
+    {"event_type":"action","event_data":{"action":"ui_accept","pressed":false}}
+  ],
+  "summary": false
+}
+```
 
-每个事件的结构为 `{event_type, event_data?, delay_before_ms?, delay_after_ms?}`。传入单个事件对象，或传入 `events` 数组表示一系列事件——**优先一次调用传入多个事件**，而不是分开调用。`summary: true`（默认值）会返回每个事件的精简输出。
+| `event_type` | `event_data` | 检查要点 |
+|---|---|---|
+| `action` | `action`、`pressed`，可选 `strength` | 使用 Input Map 中已注册的动作，注意大小写。 |
+| `key` | 数值型 `keycode`、`pressed` | 传整数键值，如空格键为 `32`。 |
+| `mouse_button` | `button_index`、`position`、`pressed` | 左键 `1`，右键 `2`。按下后记得释放。 |
+| `mouse_motion` | `position`、`relative` | 检查悬停或拖动状态。 |
+| `click` | `position`，可选 `click_delay_ms` | 经视口命中测试按下并释放，默认间隔 50 毫秒。确认目标控件确实响应。 |
+| `click_node` | 相对当前场景的 `node_path` | 聚焦 Control，切换开关按钮状态，并对 BaseButton 发出 `pressed`。查看 `pressed_emitted`。该事件绕过命中测试，检查遮挡或输入拦截要用 `click`。 |
+| `send_text` | `text`，可选 `node_path`、`submit` | 向焦点控件发送按键。`submit=true` 才会追加回车。核对实际提交结果。 |
 
-## 事件类型
+界面用视口坐标 `position: {x, y}`，世界输入用 `world_position: {x, y}`。视口按画布变换换算坐标，系统指针保持原位。`send_text` 可用 `/root/Main/Name` 等运行时绝对路径。指定路径无效时可能回退到已有焦点，需查看 `focus_target`、`focus_source`、`text_changed` 与 `hint`。密码字段会脱敏。
 
-| `event_type` | `event_data` 的关键字段 | 说明 |
-|--------------|-------------------------|-------|
-| `key` | `keycode`, `pressed` | Godot 键常量（例如 `KEY_SPACE`） |
-| `mouse_button` | `button_index`, `position`, `pressed` | `button_index`：1 = 左键，2 = 右键 |
-| `mouse_motion` | `position`, `relative` | 用于拖动 / 悬停 |
-| `action` | `action`, `pressed` | 与 Input Map 动作名称匹配 |
-| `click` | `position`（或 `world_position`） | 组合事件：通过 `push_input` 在该位置按下 + 50 ms + 松开（对 GUI 安全；不会移动 OS 鼠标或夺取窗口焦点） |
-| `click_node` | `node_path` | 调用 `grab_focus` 并在 `BaseButton` 上发出 `pressed`——无需猜测坐标 |
-| `send_text` | `text`（必需）、`node_path?`、`submit?` | 通过合成逐字符键盘事件输入字符串，触发真实的 `text_changed` / `text_submitted` 信号，而直接设置 `.text` 不会触发这些信号 |
-
-## 坐标模式（鼠标事件）
-
-- `position: {x, y}` — 原始视口 / 屏幕坐标（默认）。用于 UI 元素（按钮、菜单）。
-- `world_position: {x, y}` — 游戏世界坐标，通过画布变换自动转换（会考虑摄像机偏移和缩放）。用于点击游戏内的特定位置。
-
-## `send_text` 返回字段
-
-`send_text` 返回 `focus_target`、`focus_source`、`text_changed`、`text_after`（机密 / 密码字段会脱敏）、`chars_sent` 以及 `hint`（当没有控件获得焦点时，引导你传入 `node_path`）。
-
-## 时序警告
-
-`delay_after_ms` 会在每个事件后等待。保持在 **100–300 ms**。数值 **> 500 ms** 很危险：实时游戏世界会在等待期间继续推进——敌人移动、计时器跳动、伤害累积——因此长延迟可能改变你原本要断言的状态。
-
-## 焦点与路由
-
-鼠标事件通过设置了 `position` + `global_position` 的 `push_input` 路由——足以完成视口 / `CanvasLayer` / GUI 命中测试，**无需 OS 级窗口焦点或鼠标移动**；因此，同时驱动多个游戏实例的并行会话不会争抢 OS 鼠标。窗口置前是单独的显式选择（`force_foreground_game`）——输入合成从不需要它。
-每个事件都会返回逐事件诊断信息，帮助调试输入最终落点。
+验证按住动作时，在按下与释放之间用 `runtime_time_control` 推进有限帧。批次中途失败也要释放已按住的输入。事件级 `delay_before_ms`、`delay_after_ms` 期间，运行中的世界仍在变化。Godot 4.8 的原生 `InputEventScreenTouch.long_press` 仅支持 Android 与 iOS。以上七种事件无法注入该触摸事件，需在目标设备上验证。

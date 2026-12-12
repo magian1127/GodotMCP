@@ -10,15 +10,15 @@ Use names from the latest tool list. The entry is `godot_connect`; other native 
 
 ## Load by task
 
-Activate with `discover_tools(request=[group names], include_schemas=true)`. `activate=false` only browses; `reset=[group names]` unloads selected groups and `reset=true` unloads all groups. `include_schemas=true` alone activates nothing. Track groups loaded for this phase and release those the next phase no longer needs.
+Activate with `discover_tools(request=[group names], include_schemas=true)`. `activate=false` only browses; `reset=[group names]` unloads selected groups and `reset=true` unloads all groups. `include_schemas=true` alone activates nothing. Release only groups added here that later phases no longer need.
 
 | Need | Core tools or group to activate first |
 | --- | --- |
 | Inspect scenes/nodes | Core `scene_get_tree`, `scene_query`, `node_inspect` |
 | Create/edit nodes and scenes, attach scripts, save, inspect spatial layout | `scene_edit` |
 | Refresh external edits, wait for imports, editor windows/dialogs | `editor_ops` |
-| GDScript checks, LSP, engine API lookup | `code_intel`: `script_check`, `lsp_*`, `classdb_query` |
-| C# build, status, wait | `build_csharp` |
+| [GDScript checks](verification.en.md), LSP, [engine API lookup](engine-api.en.md) | `code_intel`: `script_check`, `lsp_*`, `classdb_query` |
+| [C# build, status, wait](verification.en.md) | `build_csharp` |
 | Project settings, autoloads, layer names, input maps | `project_config` |
 | Resource I/O, asset lookup/import, directory creation | `assets` |
 | Close scenes, delete project files | `cleanup` |
@@ -42,6 +42,7 @@ Use the static description and catalog of `discover_tools` for current group nam
 - Confirm that the host refreshed its tool list after connecting/activating. `ttlMs=0` does not guarantee every host reloads. A programmatic client’s success does not prove tools were mounted in the current chat. Use the host’s actual reconnect action or a new session when necessary.
 - Recheck targets/groups after a daemon restart. The shim currently replays only the most recent connect/discover requests, which cannot preserve an arbitrary sequence of group changes; host listen streams are not automatically restored. Reconnect and activate this task’s groups.
 - Adjust existing groups with `discover_tools(reset=...)`. A browse can currently restore an old group bucket after `godot_connect(groups=...)` replaces groups; verify the actual list after unloading.
+- `node_set_property` and `signal_emit` default to the editor. Pass `channel="runtime"` to target the game. Runtime `node_set_property` accepts one node property per call and rejects `batch` and `make_unique`.
 - Pass `instance` when interleaving projects. Sequence target switches and composite calls within one session to avoid crossing projects mid-call.
 - For `SESSION_HEADER_MISSING` and related header errors, inspect the stdio shim configuration; repeated connect calls cannot repair missing transport headers. For `TARGET_NOT_RUNNING`, start the editor at the reported project path and retry a read.
 - Inspect state after a timeout or transport interruption before resubmitting a mutation. `unsafe` requires daemon startup with `GODOT_MCP_UNSAFE=1`, current user authorization, and an operation that dedicated tools cannot express.

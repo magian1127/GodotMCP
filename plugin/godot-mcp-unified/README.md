@@ -8,13 +8,13 @@ Godot MCP Unified 为 Godot 4 编辑器和运行中游戏提供本地 MCP 控制
 
 ## 安装
 
-1. 在目标 Godot 项目安装 addon、构建桥接并验证加载：
+1. 按[项目接入技能](skills/godot-project-setup/SKILL.md)核对可执行文件、已发布的 shim 和现有安装方式。普通目录安装可运行以下命令。
 
    ```powershell
    & "<仓库>/plugin/godot-mcp-unified/scripts/install-godot-project.ps1" -ProjectPath "<Godot 项目>" -GodotExecutable "<Godot 可执行文件>"
    ```
 
-   安装器备份已有 addon 与 project.godot，复制并启用插件，写入项目根 stdio .mcp.json，并进行 headless 加载。可用 -Template empty、default、2d-platformer、3d-fps 创建项目。验证目标是 Godot 4.7.2 stable .NET/mono；实际版本用 --headless --version 核对。本机可执行路径放在仓库根 .env。
+   安装器备份已有 addon 与 project.godot，复制并启用插件，写入项目根 stdio .mcp.json，并进行 headless 加载。引擎测试范围见[兼容性指南](addons/godot_mcp_toolkit/docs/compatibility.zh-CN.md)。
 
 2. 按宿主选择入口：
 

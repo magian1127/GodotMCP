@@ -1,6 +1,6 @@
 interface:
   display_name: "Godot 游玩测试"
-  short_description: "运行并验证确定性的 Godot 游戏玩法与运行时行为"
+  short_description: "运行 Godot 游戏，实测输入、时序、界面交互与画面"
   brand_color: "#478CBF"
   default_prompt: "使用 $godot-playtest 运行确定性的游玩测试，并报告具体的运行时证据。"
 

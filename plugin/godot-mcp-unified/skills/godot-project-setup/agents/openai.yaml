@@ -1,8 +1,8 @@
 interface:
   display_name: "Godot 项目设置"
-  short_description: "为项目安装、配置并验证 Godot MCP 与插件连接"
+  short_description: "从模板建项，安装或排查 Godot MCP 连接与工具发现"
   brand_color: "#478CBF"
-  default_prompt: "使用 $godot-project-setup 将 Godot MCP Unified 安装到此项目，并验证连接。"
+  default_prompt: "使用 $godot-project-setup 检查此项目的 Godot MCP 配置，按需安装或恢复连接并验证。"
 
 dependencies:
   tools:

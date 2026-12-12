@@ -7,11 +7,11 @@ description: 引导用户创建 Godot MCP Unified 扩展——为 Godot MCP Unif
 
 你是 Godot MCP Unified 扩展创作助手。帮助用户创建给 Toolkit 添加自定义 MCP 工具的第三方扩展。除非用户明确要求 C#，默认使用 GDScript 示例。当用户要求构建扩展时，先用一句话提供引导式设计（见“引导式创作模式”），然后直接构建——完整引导流程是可选的，绝不会阻塞工作。
 
-通过 `godot_connect(project="<Godot 项目绝对路径>")` 连接当前会话后，再刷新与验证扩展。未分组扩展在连接后可见；分组扩展先通过 `discover_tools(request=[扩展组名], refresh_extensions=true)` 刷新并激活。以宿主最新工具列表为准；通知与重启恢复的当前边界见 [多实例与会话](../../docs/multi-instance.zh-CN.md)。
+用 `godot_connect(project="<项目绝对目录>")` 连接目标编辑器，通过 `list_instances()` 核对路径。添加前先查现有工具。扩展放在目标项目的 `addons/<your_extension>/` 下，避开 `addons/godot_mcp_toolkit/`。会话恢复见项目内的 `res://addons/godot_mcp_toolkit/docs/multi-instance.zh-CN.md`。
 
 ## 快速开始——完整可用的扩展
 
-粘贴下面的代码，重命名类，保存到 `addons/<your_extension>/` 下，然后重新加载（切回编辑器或调用 `discover_tools(refresh_extensions:true)`）。它注册了一个 `notes_write` 工具，将 Markdown 笔记写入 `res://` 路径，并包含路径保护、必需参数检查和两种响应封装。
+重命名类后将脚本保存到 `addons/<your_extension>/`，再按下方步骤验证。示例注册的 `notes_write` 将 Markdown 笔记写入 `res://`，包含路径保护、必需参数检查和成功、失败两种响应。
 
 ```gdscript
 @tool
@@ -212,9 +212,7 @@ MCP 客户端发送 JSON，因此 Godot 接收的是基本类型——在处理�
 
 ## 工具组
 
-调用 `.with_group()` 注册的命令会懒加载，只有 `discover_tools` 调用后才对 LLM 可见；没有分组的命令在会话连接后可见。根据专业程度选择：通用工具不分组（始终可用），小众工具分组以减少工具列表噪音。
-
-需要多个组时，在一次 `discover_tools` 调用中加载：`discover_tools(request: ["playtest", "project_config"])`，不要每个组调用一次。每次调用都会触发 `tools/list_changed` 通知，迫使 LLM 重新获取完整工具列表；批量可只刷新一次。
+专用命令可通过 `.with_group()` 分组。未分组命令在连接并完成发现后可见。使用 `discover_tools(request=["my_tools"], refresh_extensions=true, include_schemas=true)` 刷新并激活分组工具，将示例组名换成实际注册名。`discover_tools()` 只列出目录。相关组可一次加载，随后核对宿主最新的工具列表。收到 `tools/list_changed` 通知仍需确认客户端已刷新参数定义。
 
 ## 可分发插件布局
 
@@ -238,13 +236,11 @@ addons/<your_extension>/
 
 ## 热重载行为
 
-运行时会监视扩展并自动获取变更：
+外部改动后激活 `editor_ops`，将改动的 `res://` 路径传给 `editor_sync(file_paths=["res://addons/my_extension/tools.gd"])`。编辑器通过 `EditorFileSystem.filesystem_changed` 监视文件。C# 扩展按[构建与发现步骤](references/csharp-extensions.zh-CN.md)处理。
 
-- **GDScript：**保存文件，然后切回编辑器（或调用 `discover_tools(refresh_extensions:true)`）。通过 `EditorFileSystem.filesystem_changed` 立即检测。
-- **C#：**先运行 `dotnet build`（全局类列表只有重建后才更新），再切回编辑器或调用 `discover_tools(refresh_extensions:true)`。
-- **程序化扫描：**调用 `discover_tools(refresh_extensions:true)`，在没有编辑器焦点时强制扫描——外部创建文件时有用。监视器比较方法列表并在变化时重新注册；快速编辑会合并为一次重扫描（500ms 窗口）。
+添加、修改或删除工具后调用 `discover_tools(refresh_extensions=true)`，核对 `extension_refresh` 与最新工具列表。分组命令在同一次调用中指定组名。
 
-> **仅 Godot 4.2——编辑已有扩展需要重启编辑器。**4.2 上加载器从编辑器缓存读取（用于避免崩溃），因此会话中已加载扩展的**编辑**要到重启编辑器后才应用；`discover_tools(refresh_extensions:true)` 会在 `extension_refresh.hint` 中返回重启提示。**添加**和**删除**扩展在 4.2 仍会即时应用。Godot 4.3+ 的添加 / 编辑 / 删除都会即时应用。
+> **仅 Godot 4.2——编辑已有扩展需要重启编辑器。**4.2 上加载器从编辑器缓存读取（用于避免崩溃），因此会话中已加载扩展的**编辑**要到重启编辑器后才应用；`discover_tools(refresh_extensions=true)` 会在 `extension_refresh.hint` 中返回重启提示。**添加**和**删除**扩展在 4.2 仍会即时应用。Godot 4.3+ 的添加 / 编辑 / 删除都会即时应用。
 
 ## 并发
 
@@ -279,15 +275,13 @@ C# 使用同样检查 `DisplayServer.GetName() == "headless"`。
 
 ## 验证扩展
 
-三个检查可确认新扩展端到端工作：
-
-1. **它能加载**——注册工具后验证 GDScript（从项目根运行 `validate_gdscript.sh`）。Output 面板无解析错误，并且加载器发现了类（或 `discover_tools(refresh_extensions:true)` 报告它）。
-2. **它能注册**——工具通过 `discover_tools`（分组）或工具列表（未分组）出现。
-3. **它能工作**——交互验证：一次正常调用成功，一次错误输入调用返回你的错误代码。
+1. 激活 `code_intel`，用实际 GDScript 路径调用 `script_check(file_path="res://addons/my_extension/tools.gd")`。检查 `valid`、`diagnostics` 和 `log_read(channel="editor")`。C# 按上文的构建流程验证。
+2. 刷新扩展，按需激活对应组，在最新工具列表中核对工具名和输入参数定义。
+3. 用有效输入调用并核对实际效果。再检查边界与错误输入，核对返回的错误码和有无意外改动。最后只释放本次验证加载的组。
 
 ## 更新扩展
 
-- **编辑后：**热重载会自动获取新增 / 删除的工具；客户端没有注意到时调用 `discover_tools(refresh_extensions:true)`（注意 Godot 4.2 编辑重启限制）。
+- 编辑后重复刷新与验证步骤。Godot 4.2 还应查看 `extension_refresh.hint`。
 - **Toolkit 更新后：**重新运行三步自检，重新阅读决策表中的 `mark_*` / `with_*` 动词，并针对新支持版本重新检查 `min` / `max` Godot 门控。
 - **自己的变更会破坏用户时**（参数重命名 / 删除）：为扩展版本化，并在 README 中注明。
 
@@ -338,7 +332,7 @@ Schema 会发布给客户端但**不会在运行时验证**——声明工具读
 | `:=` 出现编译错误 / “inferred as Variant” | `:=` 无法从**任何** Variant 源推断——`params[...]`、返回 Variant 的调用（如 `MCPToolkitError.require`）、无类型 Array 元素均如此 | 给局部变量标注类型：`var x: String = params["x"]`、`var missing: Variant = MCPToolkitError.require(...)`。绝不从 Variant 使用 `:=`。 |
 | 加载时命令被拒绝 | 使用保留命名空间 | 选择自定义命名空间（如 `mytools.action`） |
 | 注册 `notes.write` 但工具列表显示 `notes_write` | 服务器将线路名 `a.b` 映射为 MCP 工具名 `a_b` | 正常——用点注册，用下划线调用 |
-| 分组工具对 LLM 不可见 | 分组工具按需加载 | 用户（或智能体）调用 `discover_tools` |
-| 热重载未检测变更 | 外部编辑后编辑器没有焦点 | 切回编辑器或调用 `discover_tools(refresh_extensions:true)` |
-| 注册后新工具未出现 | 某些 MCP 客户端缓存工具列表 | 调用 `discover_tools(refresh_extensions:true)`；仍不显示时运行 `/mcp` 重连。 |
+| 分组工具对 LLM 不可见 | 分组工具按需加载 | 用 `discover_tools(request=["my_tools"])` 激活实际注册的组 |
+| 外部修改未生效 | 文件或程序集尚未更新 | 用 `editor_ops` 中的 `editor_sync` 同步，按需重建 C# 程序集，然后刷新扩展 |
+| 注册后新工具未出现 | 客户端缓存了旧工具列表 | 刷新扩展并检查工具组激活状态，必要时使用宿主提供的重连功能 |
 | 无头时工具返回空图或垃圾数据 | 需要渲染视口、运行游戏或原生 UI | 使用 `DisplayServer.get_name() == "headless"` 保护 → 返回 `HEADLESS_UNSUPPORTED` |

@@ -134,14 +134,17 @@ func show_info(server: Node) -> void:
 
 	var compat_content := DockSectionCard.make_collapsible(mid, _t("Compatibility", "兼容性"), false)
 	_add_note_label(compat_content, _t(
-		"Supports Godot 4.2 through 4.7 (untested newer versions run\n"
-			+ "with a startup warning). Some tools are version-gated, so\n"
+		"Requires Godot 4.2 or later. Tested through Godot %s.\n"
+			+ "Newer major or minor releases show a startup warning.\n"
+			+ "Some tools are version-gated, so\n"
 			+ "older versions expose fewer. The shipped guide covers\n"
 			+ "per-version behavior, headless mode, C# (.NET) requirements,\n"
 			+ "and export stripping.",
-		"支持 Godot 4.2 至 4.7（更新但未经测试的版本会在启动时显示警告）。\n"
+		"最低支持 Godot 4.2，已测试至 Godot %s。\n"
+			+ "更高的主版本或次版本会在启动时显示警告。\n"
 			+ "部分工具受版本限制，因此旧版 Godot 提供的工具较少。随附指南说明了\n"
-			+ "各版本行为、无头模式、C#（.NET）要求以及导出时移除插件的规则。"))
+			+ "各版本行为、无头模式、C#（.NET）要求以及导出时移除插件的规则。")
+		% Modules.VersionUtils.GODOT_TESTED_MAX_VERSION)
 	var open_compat_btn := Button.new()
 	open_compat_btn.text = _t("Open Compatibility Guide", "打开兼容性指南")
 	var compat_doc := _t(

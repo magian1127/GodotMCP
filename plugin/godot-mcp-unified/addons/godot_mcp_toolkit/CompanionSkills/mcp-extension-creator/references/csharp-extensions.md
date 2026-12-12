@@ -72,14 +72,9 @@ registry.Call("add", "namespace.action", callable, opts);
 
 ## Discovery workflow (C# needs a build)
 
-1. Run `dotnet build` from the project root (or click **Build** in the editor).
-2. This produces the assembly AND updates `global_script_class_cache.cfg`.
-3. Alt-tab to the editor (triggers a filesystem scan) or call `discover_tools(refresh_extensions:true)`.
-
-No editor restart required — the hot-reload watcher detects the class change
-after the rebuild. If the extension still doesn't appear: verify the file name
-matches the class name, verify `[Tool]` and `[GlobalClass]` are present, and
-check the class shows up in `.godot/global_script_class_cache.cfg`.
+1. Follow the project’s build policy. In a connected .NET editor activate `build_csharp`, call `editor_build_csharp` and wait with `editor_build_csharp_wait`. Check `status`, `ok` and `alc.status`. If still running, wait again. A project-provided `dotnet build` command is also suitable.
+2. After a successful build, activate `editor_ops` and call `editor_sync`. Check the editor log for load errors. A successful compilation alone cannot confirm that the editor loaded the new assembly.
+3. Call `discover_tools(refresh_extensions=true)` and request the extension’s group if applicable. Verify the published schema in the latest tool list. If missing, check the filename, class name, `[Tool]`, `[GlobalClass]` and the class entry in `.godot/global_script_class_cache.cfg`.
 
 ## Cancellation (C#)
 

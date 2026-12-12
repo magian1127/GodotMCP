@@ -8,13 +8,13 @@ The built-in catalog has **92 unique names**. Before connecting, only `godot_con
 
 ## Install
 
-1. Install the addon, build the bridge, and validate loading:
+1. Follow the [setup skill](skills/godot-project-setup/SKILL.en.md) to check the executable, published shim and existing installation type. For a regular directory installation, run the following command.
 
    ```powershell
    & "<仓库>/plugin/godot-mcp-unified/scripts/install-godot-project.ps1" -ProjectPath "<Godot 项目>" -GodotExecutable "<Godot 可执行文件>"
    ```
 
-   The installer backs up the addon and project.godot, copies/enables the toolkit, writes a project-root stdio .mcp.json, and performs a headless editor load. -Template accepts empty, default, 2d-platformer, or 3d-fps. Godot 4.7.2 stable .NET/mono is the validated target; check --headless --version. Local executable paths belong in repository-root .env.
+   The installer backs up the addon and project.godot, copies and enables the toolkit, writes a project-root stdio .mcp.json and performs a headless editor load. See the [compatibility guide](addons/godot_mcp_toolkit/docs/compatibility.md) for tested engine versions.
 
 2. Choose the host entry:
 

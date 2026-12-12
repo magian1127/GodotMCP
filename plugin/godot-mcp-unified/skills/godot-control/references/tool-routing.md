@@ -10,15 +10,15 @@
 
 ## 按任务加载
 
-通过 `discover_tools(request=[组名], include_schemas=true)` 激活；`activate=false` 仅浏览，`reset=[组名]` 停用指定组，`reset=true` 停用全部组。只传 `include_schemas=true` 不会激活任何组。记录本阶段加载的组，在阶段结束时释放不再需要的组。
+通过 `discover_tools(request=[组名], include_schemas=true)` 激活；`activate=false` 仅浏览，`reset=[组名]` 停用指定组，`reset=true` 停用全部组。只传 `include_schemas=true` 不会激活任何组。记录本阶段新增的组，仅释放自己加载且后续不用的组。
 
 | 需求 | 核心工具或先加载的组 |
 | --- | --- |
 | 场景/节点只读检查 | 核心 `scene_get_tree`、`scene_query`、`node_inspect` |
 | 场景/节点创建、属性、脚本挂载、保存、空间布局 | `scene_edit` |
 | 外部文件修改后刷新/等待导入，编辑器窗口/对话框 | `editor_ops` |
-| GDScript 检查、LSP、引擎 API 查询 | `code_intel`：`script_check`、`lsp_*`、`classdb_query` |
-| C# 构建、状态与等待 | `build_csharp` |
+| [GDScript 检查](verification.md)、LSP、[引擎 API 查询](engine-api.md) | `code_intel`：`script_check`、`lsp_*`、`classdb_query` |
+| [C# 构建、状态与等待](verification.md) | `build_csharp` |
 | 项目设置、autoload、层名、输入映射 | `project_config` |
 | 资源读写、素材查询/导入、建目录 | `assets` |
 | 关闭场景、删除项目文件 | `cleanup` |
@@ -42,6 +42,7 @@
 - 连接/激活后确认宿主工具列表已更新。`ttlMs=0` 不保证所有宿主自动重拉；程序客户端调用成功也不等于当前聊天已挂载工具。工具面仍旧时使用宿主实际提供的重连方式，必要时新建会话。
 - daemon 重启后核对目标和组。shim 当前仅重放最近的 connect/discover 请求，不能保证恢复多次增量激活的最终集合；宿主 listen 也未自动恢复。重新连接并按当前任务激活所需组。
 - 调整现有组使用 `discover_tools(reset=...)`。当前 `godot_connect(groups=...)` 替换后旧组桶可能被一次浏览写回；停用后重新核对实际列表。
+- `node_set_property` 和 `signal_emit` 默认作用于编辑器。操作游戏时指定 `channel="runtime"`。运行时的 `node_set_property` 只支持单个节点属性，不支持 `batch` 或 `make_unique`。
 - 多项目交错任务显式传 `instance`；同一会话的目标切换与复合工具调用顺序完成，避免在途调用跨项目。
 - `SESSION_HEADER_MISSING` 等会话头错误应检查 stdio shim 配置；重复 connect 不能修复缺失的传输头。`TARGET_NOT_RUNNING` 时启动提示路径对应的编辑器，再重试只读查询。
 - 超时或传输中断后先读取状态，再决定是否重新提交变更。`unsafe` 需要 daemon 以 `GODOT_MCP_UNSAFE=1` 启动，并且当前操作已经获得用户授权、专用工具无法表达。

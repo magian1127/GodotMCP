@@ -1,24 +1,15 @@
 ---
 name: godot-mcp-extension
-description: 使用 Godot MCP Unified 扩展 API 添加或更新项目专用的 Godot MCP 工具。当用户要求新 MCP 工具、自定义项目操作、扩展包，或内置工具无法清晰表达某项行为时使用。
+description: 为 Godot MCP Unified 创建、更新或验证项目专用 MCP 工具与扩展包，包括 GDScript 和 C# 的注册、发现和参数约束。普通游戏功能用 godot-control。
 ---
 
 语言：中文 | [英文版](SKILL.en.md)
 
 # Godot MCP 扩展
 
-先确认本会话已通过 `godot_connect(project="<Godot 项目绝对路径>")` 选择目标。未连接时只有入口工具；连接后提供 9 个核心工具，其他能力通过 `discover_tools(request=[组名], include_schemas=true)` 激活。多项目交错调用显式传 `instance`。工具路由、参数缺失与连接恢复见 [工具路由](../godot-control/references/tool-routing.md)。
+先查[现有工具组](../godot-control/references/tool-routing.md)和目标版本的[引擎 API](../godot-control/references/engine-api.md)。确认需要新增 MCP 操作后，读目标项目的 `res://addons/godot_mcp_toolkit/docs/extending.zh-CN.md`。也可解析技能目录的真实路径，从上两级的插件包下查 `addons/godot_mcp_toolkit/docs/`。
 
-编辑前，阅读相对于本技能目录解析的 `../../addons/godot_mcp_toolkit/docs/extending.md`。
-
-相比修改工具包核心，优先使用项目扩展：
-
-1. 确认没有内置或按需工具已经提供该操作。
-2. 将 GDScript 扩展放在目标项目自身的 `addons/<extension_name>/` 下，并置于 `addons/godot_mcp_toolkit/` 之外，使工具包更新无法将其删除。
-3. 使用 `@tool`、继承 `MCPToolkitExtension` 的唯一 `class_name`，并通过 `MCPToolkitExtensionOptions` 注册。
-4. 在 JSON schema 中声明每个接受的参数。真实标注只读、幂等和破坏性行为；未标注的扩展会被视为会产生变更。
-5. 防护 LLM 提供的每一个 `res://` 或 `user://` 路径，将外部/项目内容封装为不可信内容，对有界读取进行分页，并限制长时间操作的上限。
-6. 对编辑器变更和场景保存使用 UndoRedo 或 MCPToolkitSafeSceneOps。让随运行时发布的依赖不包含仅编辑器可用的类型。
-7. 添加直接成功、边界、无效输入和安全测试。刷新扩展，检查已发布的 schema，通过 MCP 调用该工具，并验证其可观察效果。
-
-只有当扩展无法触及所需的编辑器/运行时生命周期时，才修改核心协议；此时同时更新服务器和插件契约。
+1. 在项目 `addons/<扩展名>/` 中实现，保持在工具包目录之外。仅当扩展无法接入所需生命周期且任务包含核心改造时，才同步调整插件和服务器契约。
+2. GDScript 用 `@tool`、唯一 `class_name`、`extends MCPToolkitExtension` 和 `MCPToolkitExtensionOptions`。C# 用 `[Tool, GlobalClass]`、`partial`、`RefCounted`，类名以 `MCPToolkit` 开头且文件同名，公开 `Register(GodotObject registry, Node server)`，先[构建](../godot-control/references/verification.md)再刷新。
+3. 声明全部参数和必填项，如实标注只读、幂等及破坏性行为，未标注按写入处理。遵守[安全边界](../godot-control/references/security.md)，校验每个 `res://` 和 `user://` 路径，封装不可信内容，分页并限制耗时。编辑器修改用 UndoRedo 或 `MCPToolkitSafeSceneOps`。运行时依赖不引用编辑器专用类型。
+4. 用 `godot_connect(project="<项目绝对路径>")` 选中目标。`discover_tools(refresh_extensions=true)` 会刷新已连接实例。检查 `extension_refresh.hint`，分组扩展再用 `request` 激活。核对实际工具列表及参数，`notes.write` 对应 `notes_write`。在目标实例验证正常、边界、无效输入与安全用例，回读实际效果。

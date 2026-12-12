@@ -1,6 +1,6 @@
 interface:
   display_name: "Godot MCP 扩展"
-  short_description: "创建、测试并验证安全的项目专用 Godot MCP 工具"
+  short_description: "为 Godot MCP 添加、注册和验证项目专用扩展工具"
   brand_color: "#478CBF"
   default_prompt: "使用 $godot-mcp-extension 为此项目添加专用的 Godot MCP 操作，并编写测试。"
 

@@ -1,25 +1,18 @@
 Language: English | [中文](verification.md)
 
-# Verification
+# Verification by change
 
-Choose the shortest chain that proves the requested outcome.
+Follow the target project's rules for test timing, environments and commands. For small static edits, check the affected file and diff. Skip MCP, sync and playtesting by default. Keep read-only diagnosis and explanation requests free of game launches. For runtime work verify the instance and scene and record comparable observations.
 
-## Authoring changes
+## Checks by language
 
-1. Re-read the affected node, scene, resource, or setting.
-2. Save the scene where applicable.
-3. Activate code_intel, then run script_check on changed GDScript; use lsp_diagnostics(scope="project") when changes cross files.
-4. Start the relevant scene/project if a display is available.
-5. Inspect runtime state or logs. Use a screenshot only for appearance.
+When external edits need refreshing in a connected editor, load `editor_ops` and use `editor_sync(file_paths=["res://main.gd"])` with the actual paths. Choose subsequent [tool groups](tool-routing.en.md) by task.
 
-## Gameplay changes
+| Target | Evidence |
+| --- | --- |
+| GDScript | A connected editor runs `script_check(file_path="res://main.gd")` in `code_intel`. Check `valid` and `diagnostics`. The editor is required even if the tool description says “offline”. For cross-file problems use `lsp_diagnostics(scope="project")` and verify coverage. The toolkit protects its own source. Check those scripts in its acceptance project. |
+| C# | Use the project's build command or `editor_build_csharp` in `build_csharp`. While `status` is `running`, track via `editor_build_csharp_wait` or `editor_build_csharp_status`. Check `ok` and output. `alc.status` describes hot reload. `unchanged` means the assembly did not change. `unknown` means evidence is missing. A successful compilation alone cannot establish reload. |
+| Scenes, resources and settings | After saving, re-read nodes, properties, bindings or files. If a headless save reports `texture_2d_get` during `Creating Thumbnail`, check the save result and reload the scene. Report thumbnail and file status separately. |
+| Gameplay and visuals | Use godot-playtest to compare state before and after input. View screenshots at the target viewport. For `HEADLESS_UNSUPPORTED`, specify what remains unverified and retain applicable script and editor checks. |
 
-Use godot-playtest: run, freeze if timing matters, inject bounded input, advance exact frames or until a condition, read state/logs, then thaw and stop only the session you started.
-
-## Headless environments
-
-HEADLESS_UNSUPPORTED for a display-bound screenshot or playtest is a valid environmental result, not functional proof. Still run parse/LSP checks and editor-side smoke checks, and label visual/runtime acceptance as outstanding.
-
-## Completion evidence
-
-Report the project path, Godot version, saved artifacts, validation commands/tools, and concrete observed values. A successful tool response alone is not evidence that the game behaves correctly.
+Report the relevant project, engine version, changes, checks actually performed and observations. Identify tests deferred under project rules.
