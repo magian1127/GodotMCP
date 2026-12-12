@@ -61,7 +61,7 @@ Managed-block external content is read-only. Comment-only leftovers become valid
 
 The bundle declares @deepseek-ai/dsh-agent-preset; legacy .agent-presets is ignored. Resolve customSkillDirs from package realpath. Preserve DSH 0.2.1 adaptations:
 
-- engines.dsh independently determines compatibility including prereleases; the lower bound 0.2.0-rc.2 is positive.
+- engines.dsh independently determines compatibility including prereleases; the lower bound 0.3.0-rc.1 is positive. Every adaptation to a newer DSH raises that bound in the same delivery (install, bundle load, row admission and the plugin market all read this single field; npm, GitHub, tarball, `link:` and hand-written patch rows are covered); the upper bound is `<0.4.0-0` because `<0.4.0` would admit `0.4.0-alpha.1`. Use `0.3.0-alpha.1` as the negative sample, never the lower bound itself.
 - No persona suffix; cwd comes from working-directory context, model remains a variable.
 - Keep time-context and tool-schedule rows.
 - No backgroundMode/enableRunInBackground; subagents use activation and parent completion notifications.

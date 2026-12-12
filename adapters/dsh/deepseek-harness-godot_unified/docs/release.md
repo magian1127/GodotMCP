@@ -2,6 +2,13 @@
 
 中文 | [English](release.en.md)
 
+## 兼容适配：DSH 0.3.0-rc.1（版本门禁 + preset 复核）（0.6.2）
+
+- **现象**：升级到 `dsh-v0.3.0-rc.1` 后本包在 profile 启动阶段被整包跳过（`skipping profile bundle`：`engines.dsh: ">=0.2.0-rc.2 <0.3.0-0"` 不满足），Godot preset、`mcp__godot__*` 工具与插件页配置入口一起消失。
+- **变更**：`engines.dsh` 抬到 `>=0.3.0-rc.1 <0.4.0-0`；preset 逐条复核 0.3.0-rc.1 的 shipped standard——没有新增能力行，无需补行。规则：**每次适配新的 DSH 版本后必须同一次抬高下界**，否则旧版 DSH 会继续安装/载入新版插件（npm、GitHub、tarball、`link:`、手写 patch 行都只按这一个清单字段判定）。
+- **验证**：`npm run typecheck` / `npm test`（102 例）/ `npm run verify` 全绿；官方 `evaluatePluginCompatibility` 正向 `0.3.0-rc.1` 兼容、负向 `0.3.0-alpha.1` 与 `0.4.0-alpha.1` 均不兼容；`dsh --profile web --dump-config` 不再出现本包的 skipping 行，`dsh-godot` 与 `preset-godot` 都在组合树里。
+- **未执行**：重启 `dsh web` 后的运行态验收（模式选择器出现 Godot、会话内工具可见、配置页渲染）。bundle patch 在宿主启动时读入，改完必须重启才能观察。
+
 
 ## 当前未发布变更：直连 daemon（0.6.0）
 
@@ -82,6 +89,13 @@ npx -y deepseek-harness-godot_unified ...                      # CLI(需要本�
 注意：CLI 未发布独立 bin 包前，`npx` 通道要求先 `npm install -g deepseek-harness-godot_unified`（bin 名 `dsh-godot`）。
 
 ## 版本记录
+
+### 0.6.2（2026-12-12）
+
+- 兼容 DSH 0.3.0-rc.1：`engines.dsh` 改为 `>=0.3.0-rc.1 <0.4.0-0`。此前 0.6.1 在 0.3.0-rc.1 上于 profile 启动阶段被整包跳过（`skipping profile bundle`），Godot 模式、`mcp__godot__*` 工具与配置页一起消失。
+- 逐条复核 0.3.0-rc.1 的 shipped `standard.patch.yml`：没有新增能力行，preset 无需补行。
+- 验证：`npm run typecheck` / `npm test`（102 例）/ `npm run verify` 全绿；官方 `evaluatePluginCompatibility` 正向 `0.3.0-rc.1` 兼容、负向 `0.3.0-alpha.1` 与 `0.4.0-alpha.1` 不兼容；`dsh --profile web --dump-config` 中 `dsh-godot` 与 `preset-godot` 回到组合树。
+- npm 首次发布仍受 skills 物化阻塞（见上文「发布阻塞项」）；本次为 GitHub 发布。
 
 ### 0.6.1（2026-11-28）
 

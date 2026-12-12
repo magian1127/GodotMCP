@@ -2,6 +2,13 @@
 
 [中文](release.md) | English
 
+## Compatibility fix: DSH 0.3.0-rc.1 (version gate + preset re-check) (0.6.2)
+
+- `engines.dsh` is now `>=0.3.0-rc.1 <0.4.0-0`. Version 0.6.1 was skipped whole at profile startup on 0.3.0-rc.1 (`skipping profile bundle`), taking Godot mode, the `mcp__godot__*` tools and the config page with it.
+- The shipped `standard.patch.yml` was re-checked row by row: there are no new capability rows, so the preset needs no additions.
+- Verified: `npm run typecheck` / `npm test` (102 cases) / `npm run verify` green; the official `evaluatePluginCompatibility` accepts `0.3.0-rc.1` and rejects `0.3.0-alpha.1` and `0.4.0-alpha.1`; `dsh --profile web --dump-config` composes `dsh-godot` and `preset-godot` again.
+- npm's first publish is still blocked by the skills materialization item (see the publish blocker section); this release is GitHub-only.
+
 ## Current unreleased: direct daemon connection (0.6.0)
 
 This section supersedes old behavior in historical records.

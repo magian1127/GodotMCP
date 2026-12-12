@@ -61,7 +61,7 @@ install 仍验证 --project；写入 serverDist、projects:[]，清理历史 mcp
 
 preset 由 bundle 的 @deepseek-ai/dsh-agent-preset 声明；旧 .agent-presets 不读取。customSkillDirs 从包 realpath 解析。DSH 0.2.1 适配保留以下约束：
 
-- engines.dsh 独立决定兼容范围，匹配包含预发布；下界 0.2.0-rc.2 是正向样本。
+- engines.dsh 独立决定兼容范围，匹配包含预发布；下界 0.3.0-rc.1 是正向样本。**每次适配新的 DSH 版本后必须同一次抬高下界**（安装 / bundle 载入 / 行准入 / 插件市场都只读这一个字段，npm、GitHub、tarball、`link:`、手写 patch 行没有例外）；上界写成 `<0.4.0-0`，因为 `<0.4.0` 会放行 `0.4.0-alpha.1`。负向样本用 `0.3.0-alpha.1`（不能拿下界本身做负向）。验证器：设好 `$env:DSH_CHECKOUT` 后在插件工作区根执行 `node scripts/check-engines-dsh.mjs deepseek-harness-godot_unified` 与 `--runtime 0.3.0-alpha.1`。
 - persona 不声明 suffix；cwd 来自 working-directory 上下文，model 变量保留。
 - time-context 与 tool-schedule 两行在场。
 - subagent 不使用 backgroundMode/enableRunInBackground；现在以 activation 与父级完成通知交付。
@@ -80,6 +80,8 @@ DSH 0.2.3 对齐（0.6.1，逐条对照 `packages/bundle/web-app/presets/standar
 - 补齐 standard 的四行：`tool-cordis`、`tool-document`、`tool-plugin-manager`（`disabled: !!js "!ctx.get('profileContext')"`）、`tool-plugin-market`（`disabled: true`）。
 - `config.order: 1`，与 standard 同档。
 - 判定标准不变：任一行 `name` 在当前 runtime 解析失败 → 整个 preset broken → 模式选择器里没有 Godot。`--dump-config` 只验组合、不激活插件，查不出这类 broken。行内 `!!js` 抛错也是同一后果（`internal/config` 求值失败 → 该行激活失败），因此 `customSkillDirs` 的包路径解析属于"改错就没有 Godot"的高危点；`src/tests/preset-patch.test.mts` 锁住兜底写法。
+
+DSH 0.3.0-rc.1 复核（2026-12-12）：逐条对照同一条 `packages/bundle/web-app/presets/standard.patch.yml`，**没有新增能力行**，所有 preset 行的 `name` 在当前 runtime 都可解析。standard 早在 0.2.3-alpha.4 之前就不再列出 `tool-subagent-codex` / `tool-subagent-claude-code` / `tool-ralph` 三行；本 preset 仍以 `disabled: true` 保留它们作为迁移记录，不激活、不影响行为。本次适配的必需改动只有 `engines.dsh` 下界抬到 `0.3.0-rc.1`（详见上条）。
 
 桌面开发 link 应在应用未运行时执行；profile 的依赖与 bundles 指向本包后按其包管理流程物化。长跑 DSH web 的构建热更新按专门工作流处理，不擅自重启或起替代服务。
 

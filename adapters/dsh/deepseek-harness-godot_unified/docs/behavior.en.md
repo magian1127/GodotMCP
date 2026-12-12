@@ -4,7 +4,7 @@
 
 ## Environment and mounting
 
-DSH range: `>=0.2.0-rc.2 <0.3.0-0`. engines.dsh includes prereleases; 0.2.0-rc.2 itself is supported. See package.json for Node requirements.
+DSH range: `>=0.3.0-rc.1 <0.4.0-0`. engines.dsh includes prereleases; 0.3.0-rc.1 itself is supported. Every adaptation to a newer DSH raises that lower bound, so an older DSH can never install or load the newer plugin; if Godot mode "disappears" after an upgrade, check the host startup output for `skipping profile bundle`. See package.json for Node requirements.
 
 By default the official mcp-client mounts in a Godot Agent scope on creation or a blank-session preset switch. Switching away, disposal, or plugin teardown releases it. DSH locks presets after the first turn. Other sessions have no connection/tools. Subagents inherit the preset and get separate connections.
 

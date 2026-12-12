@@ -4,7 +4,7 @@
 
 ## 环境与挂载
 
-DSH 范围为 `>=0.2.0-rc.2 <0.3.0-0`，加载器用 engines.dsh 判定并包含预发布版本；0.2.0-rc.2 本身受支持。Node 要求见 package.json。
+DSH 范围为 `>=0.3.0-rc.1 <0.4.0-0`，加载器用 engines.dsh 判定并包含预发布版本；0.3.0-rc.1 本身受支持。每次适配新的 DSH 版本后本包都会抬高下界——旧版 DSH 不允许安装或载入新版插件；升级后若 Godot 模式"消失"，先看宿主启动输出里的 `skipping profile bundle`。Node 要求见 package.json。
 
 默认按 Agent 作用域挂载官方 mcp-client：Godot preset 在 agent/created 或空白会话切预设时挂载；切走预设、销毁会话或卸载插件时回收。首轮之后 DSH 不允许换预设。其它会话没有连接和工具。子代理继承 preset，各有连接。
 
