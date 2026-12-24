@@ -51,6 +51,8 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: You are a coding agent powered by the {{model}} model.
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -137,70 +139,24 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          # 0.4.0 对齐 shipped standard：delegation 分组与 workflowEngine isolate 已删除，
+          # workflow / Ralph 工具也已从 DSH 移除；三个标准子代理工具直接挂在 preset 顶层。
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
-                # 与 standard 一致:不注册 interrupt_agent(该 Config 默认 true,
-                # 不写会让 Godot 会话比其它模式多一个中断工具)。
-                config:
-                  interrupt: false
-              # 0.2.2-rc.1 移除了 @deepseek-ai/dsh-tool-subagent-control 的
-              # `./list-agents` 子路径导出（list_agents 工具已并入主入口；该包
-              # exports 现在只剩 "."、"./src/*"、"./package.json"、"./locale/*.json"）。
-              # 残留这一行会让 preset 的子行解析失败，整个 preset 变为 broken，
-              # 客户端 presetOptions 只列健康 preset，于是"模式选择器里没有 Godot"。
-              # 不要在 preset 里再单列 list-agents。
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  # 0.2.3 的键名(standard 同款):modelSelection 提供模型参数,
-                  # modelDiscovery 提供模型清单。旧的 modelSelectionSettings 已被
-                  # 改名,Schemastery 不拒绝未知键 → 保留旧键是**无声失效**,不是报错。
-                  modelSelection: true
-                  modelDiscovery: true
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-              # 委派不再分前台/后台:DSH 0.2.1 移除了 tool-subagent 的 backgroundMode、
-              # enableRunInBackground 与模型参数 run_in_background——每次委派都在接纳子
-              # agent 后返回 { kind: 'activation', subagentId },最终答案经父级完成通知交付
-              # (见 docs/upgrade-guide/v0.2.1-alpha.1/subagent-activations)。残留这两个键
-              # 不会报错(Schemastery 不拒绝未知键)但已成为无声无效配置,故一并删除。
-              - id: tool-subagent-codex
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: codex
-                  toolName: subagent_codex
-                  maxDepth: provider-managed
-              - id: tool-subagent-claude-code
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: claude-code
-                  toolName: subagent_claude_code
-                  maxDepth: provider-managed
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                disabled: true
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo

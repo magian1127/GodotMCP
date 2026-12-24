@@ -56,7 +56,14 @@ test('preset plugins 非空且保留 standard 的关键能力行', () => {
   // 发布服务的行必须带 realm,否则第二个 preset 挂载时冲突。
   assert.ok(row.includes('isolate:'), 'isolate realm 在场')
   assert.ok(row.includes('planMode: true'), 'plan mode realm 在场')
-  assert.ok(row.includes('workflowEngine: true'), 'workflow realm 在场')
+  assert.ok(row.includes('- id: progress-updates'), 'progress-updates 行与 0.4.0 shipped standard 一致')
+  // 0.4.0 移除了 workflow / Ralph 工具及 workflowEngine 隔离；旧行会让 preset 解析失败。
+  const codeRow = row.split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
+  assert.ok(!codeRow.includes('workflowEngine'), 'workflowEngine isolate 已随 0.4.0 移除')
+  assert.ok(!codeRow.includes('dsh-workflow-ptc'), 'workflow-ptc 行已移除')
+  assert.ok(!codeRow.includes('dsh-tool-workflow'), 'tool-workflow 行已移除')
+  assert.ok(!codeRow.includes('dsh-tool-ralph'), 'tool-ralph 行已移除')
+  assert.ok(!codeRow.includes('delegation:'), 'delegation 分组已展平（0.4.0）')
 })
 
 test('persona 行不携带 suffix/模板变量:DSH 0.2.1 起移除 {{cwd}} prompt 变量', () => {

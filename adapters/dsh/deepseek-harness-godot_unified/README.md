@@ -21,7 +21,7 @@
 
 ## 安装与升级
 
-要求 DSH `>=0.3.0-rc.1 <0.4.0-0`、Node.js `^22.19.0 || >=24.0.0`，以及已安装 toolkit addon 的 Godot 项目。DSH 在安装、profile 启动与 patch 行准入三处按 `engines.dsh` 判定；低于 0.3.0-rc.1 的版本会拒绝安装或加载本包（每次适配新的 DSH 版本都会同步抬高这个下界）。发布匹配的 daemon 与 shim 到同一目录，再将 serverDist 指向 shim：
+要求 DSH `>=0.4.0-alpha.1 <0.5.0-0`、Node.js `^22.19.0 || >=24.0.0`，以及已安装 toolkit addon 的 Godot 项目。DSH 在安装、profile 启动与 patch 行准入三处按 `engines.dsh` 判定；低于 0.4.0-alpha.1 的版本会拒绝安装或加载本包（每次适配新的 DSH 版本都会同步抬高这个下界）。发布匹配的 daemon 与 shim 到同一目录，再将 serverDist 指向 shim：
 
 ```sh
 node bin/dsh-godot.mjs install --profile web   --project "<Godot 项目>"   --godot-mcp-root "<GodotMCP 工作区>"   --link "<接入层目录>"

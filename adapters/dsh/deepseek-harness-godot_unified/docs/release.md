@@ -2,6 +2,13 @@
 
 中文 | [English](release.en.md)
 
+## 兼容适配：DSH 0.4.0-alpha.1（版本门禁 + preset 复核）（0.6.3）
+
+- **变更**：`engines.dsh` 抬到 `>=0.4.0-alpha.1 <0.5.0-0`。旧上界 `<0.4.0-0` 会让 0.4.0-alpha.1 在 profile 启动时整包被跳过。
+- **preset 对齐**：0.4.0 的 shipped `standard.patch.yml` 新增 `progress-updates` 行，删除 `delegation` 分组 / `workflowEngine` isolate 与已移除的 workflow、Ralph 工具行；本包 `preset-godot` 同步补齐、展平并删除，避免任一行 `name` 解析失败导致整个 Godot preset 变 broken。
+- **验证**：`npm run typecheck` / `npm test`（102 例）/ `npm run verify` 全绿；官方 `evaluatePluginCompatibility` 正向 `0.4.0-alpha.1` 兼容、负向 `0.3.0-rc.1` 与 `0.5.0-alpha.1` 不兼容；`dsh --profile web --dump-config` 组合检查与离线 preset 校验见工作区适配记录。
+- **未执行**：重启 `dsh web` 后的运行态验收（Godot 模式选择器、会话内 `mcp__godot__*` 工具、插件页配置入口）；bundle patch 在宿主启动时读入，需由用户重启后观察。
+
 ## 兼容适配：DSH 0.3.0-rc.1（版本门禁 + preset 复核）（0.6.2）
 
 - **现象**：升级到 `dsh-v0.3.0-rc.1` 后本包在 profile 启动阶段被整包跳过（`skipping profile bundle`：`engines.dsh: ">=0.2.0-rc.2 <0.3.0-0"` 不满足），Godot preset、`mcp__godot__*` 工具与插件页配置入口一起消失。

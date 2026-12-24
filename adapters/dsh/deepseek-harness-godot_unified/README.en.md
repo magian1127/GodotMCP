@@ -21,7 +21,7 @@ Notification delivery and recovery depend on protocol support. The direct path u
 
 ## Install and upgrade
 
-Requirements: DSH `>=0.3.0-rc.1 <0.4.0-0`, Node.js `^22.19.0 || >=24.0.0`, and a Godot project with the toolkit addon. DSH evaluates `engines.dsh` on install, on profile startup and on patch-row admission, so older runtimes refuse to install or load this package; every adaptation to a newer DSH raises that lower bound. Publish matching daemon/shim binaries together and point serverDist to the shim:
+Requirements: DSH `>=0.4.0-alpha.1 <0.5.0-0`, Node.js `^22.19.0 || >=24.0.0`, and a Godot project with the toolkit addon. DSH evaluates `engines.dsh` on install, on profile startup and on patch-row admission, so older runtimes refuse to install or load this package; every adaptation to a newer DSH raises that lower bound. Publish matching daemon/shim binaries together and point serverDist to the shim:
 
 ```sh
 node bin/dsh-godot.mjs install --profile web   --project "<Godot 项目>"   --godot-mcp-root "<GodotMCP 工作区>"   --link "<接入层目录>"

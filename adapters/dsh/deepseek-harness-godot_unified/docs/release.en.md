@@ -2,6 +2,13 @@
 
 [中文](release.md) | English
 
+## Compatibility adaptation: DSH 0.4.0-alpha.1 (version gate + preset re-check) (0.6.3)
+
+- `engines.dsh` is now `>=0.4.0-alpha.1 <0.5.0-0`. The old upper bound `<0.4.0-0` skipped the whole bundle at profile startup on 0.4.0-alpha.1.
+- **Preset alignment**: the shipped 0.4.0 `standard.patch.yml` adds a `progress-updates` row, drops the `delegation` group / `workflowEngine` isolate and the removed workflow/Ralph tool rows. `preset-godot` now follows: one row added, the subagent tools flattened, removed rows deleted — otherwise a single unresolvable `name` breaks the whole Godot preset.
+- Verified: `npm run typecheck` / `npm test` (102 cases) / `npm run verify` green; official `evaluatePluginCompatibility` accepts `0.4.0-alpha.1` and rejects `0.3.0-rc.1` and `0.5.0-alpha.1`; the `dsh --profile web --dump-config` composition check is recorded in the workspace upgrade notes.
+- Not performed: runtime acceptance after restarting `dsh web` (Godot mode selector, in-session `mcp__godot__*` tools, config page); the bundle patch is read at host startup.
+
 ## Compatibility fix: DSH 0.3.0-rc.1 (version gate + preset re-check) (0.6.2)
 
 - `engines.dsh` is now `>=0.3.0-rc.1 <0.4.0-0`. Version 0.6.1 was skipped whole at profile startup on 0.3.0-rc.1 (`skipping profile bundle`), taking Godot mode, the `mcp__godot__*` tools and the config page with it.

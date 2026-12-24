@@ -61,7 +61,7 @@ Managed-block external content is read-only. Comment-only leftovers become valid
 
 The bundle declares @deepseek-ai/dsh-agent-preset; legacy .agent-presets is ignored. Resolve customSkillDirs from package realpath. Preserve DSH 0.2.1 adaptations:
 
-- engines.dsh independently determines compatibility including prereleases; the lower bound 0.3.0-rc.1 is positive. Every adaptation to a newer DSH raises that bound in the same delivery (install, bundle load, row admission and the plugin market all read this single field; npm, GitHub, tarball, `link:` and hand-written patch rows are covered); the upper bound is `<0.4.0-0` because `<0.4.0` would admit `0.4.0-alpha.1`. Use `0.3.0-alpha.1` as the negative sample, never the lower bound itself.
+- engines.dsh independently determines compatibility including prereleases; the lower bound 0.4.0-alpha.1 is positive. Every adaptation to a newer DSH raises that bound in the same delivery (install, bundle load, row admission and the plugin market all read this single field; npm, GitHub, tarball, `link:` and hand-written patch rows are covered); the upper bound is `<0.5.0-0` because `<0.5.0` would admit `0.5.0-alpha.1`. Use `0.3.0-rc.1` as the negative sample, never the lower bound itself.
 - No persona suffix; cwd comes from working-directory context, model remains a variable.
 - Keep time-context and tool-schedule rows.
 - No backgroundMode/enableRunInBackground; subagents use activation and parent completion notifications.
@@ -78,6 +78,7 @@ DSH 0.2.3 alignment (0.6.1, checked row by row against `packages/bundle/web-app/
 - `config.order: 1`, matching standard.
 - The rule stands: one unresolvable row `name` marks the whole preset broken, so the mode selector drops Godot. `--dump-config` validates composition only and cannot detect this. A throwing row-level `!!js` has the same consequence (evaluation failure in `internal/config` fails the row), which makes the `customSkillDirs` package paths a high-risk edit; `src/tests/preset-patch.test.mts` pins the fallback form.
 
+DSH 0.4.0-alpha.1 re-check (2026-12-24, 0.6.3): shipped `standard.patch.yml` adds a `progress-updates` row (after persona, before agent-instructions); drops the `delegation` group and `workflowEngine` isolate, flattening `tool-subagent-control` / `tool-subagent` / `tool-subagent-fork` to the preset top level; removes `workflow-ptc` / `tool-workflow` / `tool-ralph` together with the removed workflow/Ralph tools (a lingering row breaks the whole preset), plus the two disabled codex / claude-code migration rows. The preset here is updated; `src/tests/preset-patch.test.mts` asserts `progress-updates` is present and the old rows/isolate are gone.
 Perform desktop link development installation while the app is stopped, then materialize profile dependencies/bundles through its package manager. Use the dedicated hot-reload workflow for long-running web hosts; do not restart or create a substitute server without authorization.
 
 ## Official client and verification
