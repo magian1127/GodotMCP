@@ -18,6 +18,7 @@ extends Node
 # 刻意不使用 core/modules.gd:它静态引用了 EditorInterface/EditorPlugin,
 # 会让本自动加载在导出模板中解析失败(godot#91713)— GDScript 在解析期
 # 解析标识符,任何运行时守卫都来不及介入。
+const ErrorContract := preload("res://addons/godot_mcp_toolkit/contract/mcp_toolkit_error.gd")
 const Coerce := preload("res://addons/godot_mcp_toolkit/contract/coerce.gd")
 const ExecuteHints := preload("res://addons/godot_mcp_toolkit/contract/execute_hints.gd")
 const Pagination := preload("res://addons/godot_mcp_toolkit/contract/pagination.gd")
@@ -278,7 +279,7 @@ func _send_error(peer: WebSocketPeer, id, code: int, message: String) -> void:
 func _cmd_runtime_screenshot(peer: WebSocketPeer, id, params) -> void:
 	var viewport := get_viewport()
 	if viewport == null:
-		_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "no viewport available"))
+		_send_result(peer, id, ErrorContract.fail("INTERNAL", "no viewport available"))
 		return
 
 	var params_dict: Dictionary = params if typeof(params) == TYPE_DICTIONARY else {}
@@ -287,7 +288,7 @@ func _cmd_runtime_screenshot(peer: WebSocketPeer, id, params) -> void:
 	# 计算器把未知值当作原生尺寸处理,所以守卫要放在这里)。
 	var detail := ScreenshotResponse.detail_of(params_dict)
 	if detail.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS",
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS",
 			"image_detail must be one of [full, mid, low] (got %s)"
 			% str(params_dict.get("image_detail", ""))))
 		return
@@ -315,21 +316,21 @@ func _cmd_runtime_screenshot(peer: WebSocketPeer, id, params) -> void:
 	# 最后一帧。若等待到期但窗口仍可绘制,则说明是空闲的按需重绘游戏,此时
 	# 最后一帧就是当前状态 — 继续往下走并返回它。
 	if _should_signal_minimized(frame_arrived, not DisplayServer.window_can_draw(0)):
-		_send_result(peer, id, MCPToolkitError.fail("RUNTIME_WINDOW_MINIMIZED",
+		_send_result(peer, id, ErrorContract.fail("RUNTIME_WINDOW_MINIMIZED",
 			"the running game window can't render — it is minimized or fully occluded, so rendering is suspended",
 			"The running game window can't render (minimized or fully occluded), so no frame is produced — not a crash or timeout. Retry with force_foreground_game:true to raise and capture the game window, or restore/reveal it yourself."))
 		return
 
 	var image := viewport.get_texture().get_image()
 	if image == null:
-		_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "viewport texture unavailable"))
+		_send_result(peer, id, ErrorContract.fail("INTERNAL", "viewport texture unavailable"))
 		return
 
 	# 总是按全分辨率编码 — 这才是磁盘副本要持久化的内容,不受 image_detail
 	# 影响(该上限只作用于内联路径)。
 	var png_bytes := image.save_png_to_buffer()
 	if png_bytes.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "save_png_to_buffer returned empty"))
+		_send_result(peer, id, ErrorContract.fail("INTERNAL", "save_png_to_buffer returned empty"))
 		return
 
 	var inline := _downscale_inline_png(image, params_dict, detail, png_bytes)
@@ -460,22 +461,22 @@ func _await_frame_or_timeout() -> bool:
 
 func _cmd_runtime_get_node_state(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var path := str(params.get("node_path", ""))
 	if path.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "missing node_path"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "missing node_path"))
 		return
 
 	var tree := get_tree()
 	if tree == null or tree.root == null:
-		_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "scene tree unavailable"))
+		_send_result(peer, id, ErrorContract.fail("INTERNAL", "scene tree unavailable"))
 		return
 
 	var node := tree.root.get_node_or_null(path)
 	if node == null:
 		var hint := _build_not_found_hint(tree.root, path)
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "node not found: %s%s" % [path, hint]))
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "node not found: %s%s" % [path, hint]))
 		return
 
 	var props := {}
@@ -499,22 +500,22 @@ func _cmd_runtime_get_node_state(peer: WebSocketPeer, id, params) -> void:
 
 func _cmd_runtime_get_script_vars(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var path := str(params.get("node_path", ""))
 	if path.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "missing node_path"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "missing node_path"))
 		return
 
 	var tree := get_tree()
 	if tree == null or tree.root == null:
-		_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "scene tree unavailable"))
+		_send_result(peer, id, ErrorContract.fail("INTERNAL", "scene tree unavailable"))
 		return
 
 	var node := tree.root.get_node_or_null(path)
 	if node == null:
 		var hint := _build_not_found_hint(tree.root, path)
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "node not found: %s%s" % [path, hint]))
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "node not found: %s%s" % [path, hint]))
 		return
 
 	var script = node.get_script()
@@ -531,7 +532,7 @@ func _cmd_runtime_get_script_vars(peer: WebSocketPeer, id, params) -> void:
 
 	var visibility_filter := str(params.get("visibility", "all"))
 	if not (visibility_filter in ["public", "private", "all"]):
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS",
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS",
 			"visibility must be 'public', 'private', or 'all' (got '%s')" % visibility_filter))
 		return
 
@@ -586,27 +587,27 @@ func _build_not_found_hint(root: Node, path: String) -> String:
 
 func _cmd_runtime_set_property(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var node_path: String = str(params.get("node_path", ""))
 	var property: String = str(params.get("property", ""))
 	var value = params.get("value")
 
 	if node_path.is_empty() or property.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS",
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS",
 			"node_path and property are required"))
 		return
 
 	var tree := get_tree()
 	if tree == null or tree.root == null:
-		_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "scene tree unavailable"))
+		_send_result(peer, id, ErrorContract.fail("INTERNAL", "scene tree unavailable"))
 		return
 
 	var node := tree.root.get_node_or_null(node_path)
 	if node == null:
 		# 逐段遍历路径,并在失败的那一层列出同级节点。
 		var hint := _build_not_found_hint(tree.root, node_path)
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND",
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND",
 			"node not found: %s%s" % [node_path, hint]))
 		return
 
@@ -621,13 +622,13 @@ func _cmd_runtime_set_property(peer: WebSocketPeer, id, params) -> void:
 				found = true
 				break
 		if not found:
-			_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND",
+			_send_result(peer, id, ErrorContract.fail("NOT_FOUND",
 				"property '%s' not found on %s" % [property, node_path]))
 			return
 
 	var coerced = Coerce.coerce_value(value)
 	if typeof(coerced) == TYPE_DICTIONARY and (coerced as Dictionary).has("_coerce_error"):
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", str(coerced["_coerce_error"])))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", str(coerced["_coerce_error"])))
 		return
 	# 当属性期望 NodePath 时,把字符串自动强转为 NodePath。
 	if typeof(current) == TYPE_NODE_PATH and typeof(coerced) == TYPE_STRING:
@@ -649,7 +650,7 @@ func _cmd_runtime_set_property(peer: WebSocketPeer, id, params) -> void:
 			# 绑定的 setter(position/modulate)可能已把错误类型经 Variant 转换
 			# 成零值并存储;恢复先前的值,让 SET_FAILED 对运行中的节点无破坏。
 			node.set(property, current)
-			_send_result(peer, id, MCPToolkitError.fail("SET_FAILED", str(outcome.get("error", ""))))
+			_send_result(peer, id, ErrorContract.fail("SET_FAILED", str(outcome.get("error", ""))))
 			return
 		if outcome.get("status", "") == "adjusted":
 			adjusted_warning = str(outcome.get("warning", ""))
@@ -688,7 +689,7 @@ func _cmd_debugger_get_log(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) == TYPE_DICTIONARY and params.has("source"):
 		source = str(params.get("source", "buffer"))
 	if not (source in ["buffer", "file"]):
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS",
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS",
 			"source must be 'buffer' or 'file' (got %s)" % source))
 		return
 
@@ -701,7 +702,7 @@ func _cmd_debugger_get_log(peer: WebSocketPeer, id, params) -> void:
 		if is_regex:
 			text_regex = RegEx.new()
 			if text_regex.compile("(?i)" + text_filter) != OK:
-				_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS",
+				_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS",
 					"text_filter is not a valid regex (is_regex=true). "
 					+ "To search for literal text, omit is_regex or set it to false. "
 					+ "For regex, check for unbalanced groups () [] or unescaped metacharacters."))
@@ -747,8 +748,8 @@ func _cmd_debugger_get_log(peer: WebSocketPeer, id, params) -> void:
 				_hint += "; alternatively use source=\"buffer\" (default) which captures all output in real-time"
 			else:
 				_hint += ". On Godot 4.2-4.4 source=\"buffer\" also depends on file logging, so both sources require this setting"
-			_send_result(peer, id, MCPToolkitError.fail("LOG_UNAVAILABLE", _hint,
-				MCPToolkitError.log_unavailable_hint(LogBuffer.uses_logger_api())))
+			_send_result(peer, id, ErrorContract.fail("LOG_UNAVAILABLE", _hint,
+				ErrorContract.log_unavailable_hint(LogBuffer.uses_logger_api())))
 		else:
 			_send_result(peer, id, Pagination.build(
 				{"lines": []}, "lines", 0, 0, false, "", 0, "",
@@ -763,15 +764,15 @@ func _cmd_debugger_get_log(peer: WebSocketPeer, id, params) -> void:
 	if file == null:
 		var open_err := FileAccess.get_open_error()
 		if FileAccess.file_exists(log_path):
-			_send_result(peer, id, MCPToolkitError.fail("LOG_BUSY",
+			_send_result(peer, id, ErrorContract.fail("LOG_BUSY",
 				"log file exists but could not be read (err %d)" % open_err,
-				MCPToolkitError.log_busy_hint(LogBuffer.uses_logger_api())))
+				ErrorContract.log_busy_hint(LogBuffer.uses_logger_api())))
 		else:
 			var _gone_hint := "log file disappeared at %s — possible log rotation; retry" % log_path
 			if LogBuffer.uses_logger_api():
 				_gone_hint += " or use source=\"buffer\""
-			_send_result(peer, id, MCPToolkitError.fail("LOG_UNAVAILABLE", _gone_hint,
-				MCPToolkitError.log_unavailable_hint(LogBuffer.uses_logger_api())))
+			_send_result(peer, id, ErrorContract.fail("LOG_UNAVAILABLE", _gone_hint,
+				ErrorContract.log_unavailable_hint(LogBuffer.uses_logger_api())))
 		return
 	var text := file.get_as_text()
 	file.close()
@@ -848,12 +849,12 @@ func _resolve_runtime_node(path: String):
 
 func _cmd_signal_list(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var path := str(params.get("node_path", ""))
 	var node = _resolve_runtime_node(path)
 	if node == null:
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "node not found: %s" % path))
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "node not found: %s" % path))
 		return
 	_send_result(peer, id, {"path": path, "signals": SignalPairResolver.list_signals_of(node)})
 
@@ -868,7 +869,7 @@ func _resolve_runtime_signal_pair(params) -> Dictionary:
 func _cmd_signal_connect(peer: WebSocketPeer, id, params) -> void:
 	var r := _resolve_runtime_signal_pair(params)
 	if r.has("error"):
-		_send_result(peer, id, MCPToolkitError.fail(str(r["code"]), str(r["error"])))
+		_send_result(peer, id, ErrorContract.fail(str(r["code"]), str(r["error"])))
 		return
 	var source = r["source"]
 	var callable: Callable = r["callable"]
@@ -892,7 +893,7 @@ func _cmd_signal_connect(peer: WebSocketPeer, id, params) -> void:
 	# Variant(字典值),类型推断无法穿透到 Object.connect 的 Error 返回值。
 	var err: int = source.connect(signal_name, callable)
 	if err != OK:
-		_send_result(peer, id, MCPToolkitError.fail("CONNECT_FAILED", "connect returned %d" % err))
+		_send_result(peer, id, ErrorContract.fail("CONNECT_FAILED", "connect returned %d" % err))
 		return
 	_send_result(peer, id, {
 		"success": true,
@@ -907,13 +908,13 @@ func _cmd_signal_connect(peer: WebSocketPeer, id, params) -> void:
 func _cmd_signal_disconnect(peer: WebSocketPeer, id, params) -> void:
 	var r := _resolve_runtime_signal_pair(params)
 	if r.has("error"):
-		_send_result(peer, id, MCPToolkitError.fail(str(r["code"]), str(r["error"])))
+		_send_result(peer, id, ErrorContract.fail(str(r["code"]), str(r["error"])))
 		return
 	var source = r["source"]
 	var callable: Callable = r["callable"]
 	var signal_name: String = str(r["signal_name"])
 	if not source.is_connected(signal_name, callable):
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "no connection to disconnect"))
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "no connection to disconnect"))
 		return
 	source.disconnect(signal_name, callable)
 	_send_result(peer, id, {"success": true})
@@ -922,19 +923,19 @@ func _cmd_signal_disconnect(peer: WebSocketPeer, id, params) -> void:
 
 func _cmd_signal_emit(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var path := str(params.get("node_path", ""))
 	var signal_name := str(params.get("signal_name", ""))
 	if signal_name.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "missing signal_name"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "missing signal_name"))
 		return
 	var node = _resolve_runtime_node(path)
 	if node == null:
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "node not found: %s" % path))
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "node not found: %s" % path))
 		return
 	if not node.has_signal(signal_name):
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "signal %s not on %s" % [signal_name, path]))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "signal %s not on %s" % [signal_name, path]))
 		return
 	var raw_args = params.get("args", [])
 	if typeof(raw_args) != TYPE_ARRAY:
@@ -943,7 +944,7 @@ func _cmd_signal_emit(peer: WebSocketPeer, id, params) -> void:
 	for a in raw_args:
 		var coerced_arg = Coerce.coerce_value(a)
 		if typeof(coerced_arg) == TYPE_DICTIONARY and (coerced_arg as Dictionary).has("_coerce_error"):
-			_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", str(coerced_arg["_coerce_error"])))
+			_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", str(coerced_arg["_coerce_error"])))
 			return
 		coerced.append(coerced_arg)
 	node.callv("emit_signal", coerced)
@@ -955,7 +956,7 @@ func _cmd_signal_emit(peer: WebSocketPeer, id, params) -> void:
 
 func _cmd_runtime_time_control(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var result: Dictionary = await _playtest_time_controller.control(get_tree(), params)
 	_send_result(peer, id, result)
@@ -967,12 +968,12 @@ func _cmd_runtime_time_control(peer: WebSocketPeer, id, params) -> void:
 # (驱动 gui_input/焦点)。
 func _cmd_input_simulate(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 
 	var events = params.get("events", null)
 	if typeof(events) != TYPE_ARRAY or events.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS",
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS",
 			"events array is required and must not be empty"))
 		return
 
@@ -984,7 +985,7 @@ func _cmd_input_simulate(peer: WebSocketPeer, id, params) -> void:
 	for i in total:
 		var event = events[i]
 		if typeof(event) != TYPE_DICTIONARY:
-			var err := MCPToolkitError.fail("INVALID_PARAMS", "event at index %d must be an object" % i)
+			var err := ErrorContract.fail("INVALID_PARAMS", "event at index %d must be an object" % i)
 			err["events_processed"] = processed
 			if not summary_mode:
 				err["results"] = results
@@ -1015,7 +1016,7 @@ func _cmd_input_simulate(peer: WebSocketPeer, id, params) -> void:
 			if not bool(click_result.get("dispatched", false)):
 				# click_node 找不到目标时不能以批次 success:true 返回；
 				# 调用方必须看到可重试的参数错误，而不是把未点击误当成成功。
-				var click_err := MCPToolkitError.fail("NOT_FOUND", str(click_result.get("error", "click_node dispatch failed")))
+				var click_err := ErrorContract.fail("NOT_FOUND", str(click_result.get("error", "click_node dispatch failed")))
 				click_err["events_processed"] = processed
 				click_err["failed_at"] = event_result
 				if not summary_mode:
@@ -1032,7 +1033,7 @@ func _cmd_input_simulate(peer: WebSocketPeer, id, params) -> void:
 			# 整个批次,并指名未知的动作。只有 action 路径使用 InputMap —
 			# key/text/send_text 模式不使用。
 			if not InputMap.has_action(action_name):
-				var action_err := MCPToolkitError.fail("INVALID_PARAMS",
+				var action_err := ErrorContract.fail("INVALID_PARAMS",
 					"input action '%s' is not registered in the InputMap" % str(action_name),
 					"Register it in Project Settings → Input Map (or check the name — "
 					+ "action strings are case-sensitive). List actions with InputMap.get_actions().")
@@ -1148,7 +1149,7 @@ func _cmd_input_simulate(peer: WebSocketPeer, id, params) -> void:
 				event_result["dispatched"] = false
 				event_result["error"] = "unknown event_type (expected key|mouse_button|mouse_motion|action|click|click_node|send_text)"
 				results.append(event_result)
-				var err := MCPToolkitError.fail("INVALID_PARAMS",
+				var err := ErrorContract.fail("INVALID_PARAMS",
 					"unknown event_type at index %d: %s" % [i, et])
 				err["events_processed"] = processed
 				if summary_mode:
@@ -1334,18 +1335,18 @@ func _dispatch_click_node(event_data: Dictionary) -> Dictionary:
 # 返回操作后的状态,让调用方无需额外一次往返即可确认 seek/play 已生效。
 func _cmd_animation_player_control(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var path := str(params.get("node_path", ""))
 	if path.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "missing node_path"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "missing node_path"))
 		return
 	var node = _resolve_runtime_node(path)
 	if node == null:
-		_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "node not found: %s" % path))
+		_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "node not found: %s" % path))
 		return
 	if not (node is AnimationPlayer):
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "node is not AnimationPlayer: %s (got %s)" % [path, node.get_class()]))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "node is not AnimationPlayer: %s (got %s)" % [path, node.get_class()]))
 		return
 	var ap: AnimationPlayer = node
 	var op := str(params.get("operation", ""))
@@ -1356,7 +1357,7 @@ func _cmd_animation_player_control(peer: WebSocketPeer, id, params) -> void:
 				ap.play()
 			else:
 				if not ap.has_animation(anim):
-					_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "animation not found: %s" % anim))
+					_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "animation not found: %s" % anim))
 					return
 				ap.play(anim)
 		"pause":
@@ -1366,7 +1367,7 @@ func _cmd_animation_player_control(peer: WebSocketPeer, id, params) -> void:
 		"seek":
 			ap.seek(float(params.get("time", 0.0)), true)
 		_:
-			_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "unknown op: %s (expected play|pause|stop|seek)" % op))
+			_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "unknown op: %s (expected play|pause|stop|seek)" % op))
 			return
 	_send_result(peer, id, {
 		"success": true,
@@ -1380,11 +1381,11 @@ func _cmd_animation_player_control(peer: WebSocketPeer, id, params) -> void:
 # 告知;代理侧的工具过滤才是执行层。
 func _cmd_execute_code(peer: WebSocketPeer, id, params) -> void:
 	if typeof(params) != TYPE_DICTIONARY:
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "params must be an object"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "params must be an object"))
 		return
 	var code := str(params.get("code", ""))
 	if code.is_empty():
-		_send_result(peer, id, MCPToolkitError.fail("INVALID_PARAMS", "missing code"))
+		_send_result(peer, id, ErrorContract.fail("INVALID_PARAMS", "missing code"))
 		return
 
 	var truncated := code.substr(0, _EXECUTE_CODE_LOG_CAP)
@@ -1397,13 +1398,13 @@ func _cmd_execute_code(peer: WebSocketPeer, id, params) -> void:
 	if scope_path.is_empty():
 		var tree := get_tree()
 		if tree == null or tree.root == null:
-			_send_result(peer, id, MCPToolkitError.fail("INTERNAL", "scene tree unavailable"))
+			_send_result(peer, id, ErrorContract.fail("INTERNAL", "scene tree unavailable"))
 			return
 		scope_node = tree.root
 	else:
 		scope_node = _resolve_runtime_node(scope_path)
 		if scope_node == null:
-			_send_result(peer, id, MCPToolkitError.fail("NOT_FOUND", "scope node not found: %s" % scope_path))
+			_send_result(peer, id, ErrorContract.fail("NOT_FOUND", "scope node not found: %s" % scope_path))
 			return
 
 	# Expression 只支持表达式,不支持语句。提前拦截常见的语句关键字,
@@ -1412,7 +1413,7 @@ func _cmd_execute_code(peer: WebSocketPeer, id, params) -> void:
 	var _trimmed := code.strip_edges()
 	for _kw in ["var", "return", "func", "if", "for", "while", "class", "const", "match"]:
 		if _trimmed == _kw or _trimmed.begins_with(_kw + " ") or _trimmed.begins_with(_kw + "\t") or _trimmed.begins_with(_kw + "\n"):
-			_send_result(peer, id, MCPToolkitError.fail("PARSE_ERROR",
+			_send_result(peer, id, ErrorContract.fail("PARSE_ERROR",
 				"execute_code only supports expressions, not statements. '%s' is a statement keyword. " % _kw +
 				"Use method calls (node.method()), property access (node.property), or arithmetic instead."))
 			return
@@ -1420,13 +1421,13 @@ func _cmd_execute_code(peer: WebSocketPeer, id, params) -> void:
 	var expr := Expression.new()
 	var parse_err := expr.parse(code, PackedStringArray())
 	if parse_err != OK:
-		_send_result(peer, id, MCPToolkitError.fail("PARSE_ERROR", expr.get_error_text()))
+		_send_result(peer, id, ErrorContract.fail("PARSE_ERROR", expr.get_error_text()))
 		return
 	var result = expr.execute([], scope_node, false)
 	if expr.has_execute_failed():
 		var err_text := expr.get_error_text()
 		# 经由共享辅助方法补充提示,让编辑器与运行时给出完全一致的指引。
 		err_text += ExecuteHints.build_hint(err_text, code)
-		_send_result(peer, id, MCPToolkitError.fail("EXECUTE_FAILED", err_text))
+		_send_result(peer, id, ErrorContract.fail("EXECUTE_FAILED", err_text))
 		return
 	_send_result(peer, id, {"result": Coerce.serialize_value(result)})

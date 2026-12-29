@@ -31,6 +31,7 @@ extends RefCounted
 ## (godotengine/godot#91713),且运行时服务器会 preload 此文件;
 ## 请保持它无编辑器引用。
 
+const ErrorContract := preload("res://addons/godot_mcp_toolkit/contract/mcp_toolkit_error.gd")
 const FileGuard := preload("res://addons/godot_mcp_toolkit/security/file_guard.gd")
 
 ## 当 disk/both 模式省略 save_path 时,自动命名捕获的写入目录。
@@ -60,7 +61,7 @@ static func transport_limit_kb() -> int:
 static func inline_fits_transport(png_bytes: PackedByteArray) -> bool:
 	var base64_bytes := (png_bytes.size() + 2) / 3 * 4
 	var projected := base64_bytes + _INLINE_ENVELOPE_OVERHEAD_BYTES \
-		+ MCPToolkitError.SIZE_GUARD_MARGIN
+		+ ErrorContract.SIZE_GUARD_MARGIN
 	return projected <= transport_limit_kb() * 1024
 
 
@@ -178,7 +179,7 @@ static func build(parameters: Dictionary, png_bytes: PackedByteArray, width: int
 		inline_width: int = -1, inline_height: int = -1, applied_detail: String = "") -> Dictionary:
 	var mode := mode_of(parameters)
 	if mode.is_empty():
-		return MCPToolkitError.fail("INVALID_PARAMS",
+		return ErrorContract.fail("INVALID_PARAMS",
 			"image_response_mode must be one of [inline, disk, both] (got %s)"
 			% str(parameters.get("image_response_mode", "")))
 
@@ -265,9 +266,9 @@ static func build(parameters: Dictionary, png_bytes: PackedByteArray, width: int
 static func _validate_save_path(save_path: String, allowed_prefixes: Array) -> Dictionary:
 	var guard := FileGuard.resolve_safe(save_path, allowed_prefixes)
 	if guard["error"] != null:
-		return MCPToolkitError.fail("PATH_DENIED", str(guard["reason"]))
+		return ErrorContract.fail("PATH_DENIED", str(guard["reason"]))
 	if not save_path.ends_with(".png"):
-		return MCPToolkitError.fail("INVALID_PARAMS",
+		return ErrorContract.fail("INVALID_PARAMS",
 			"save_path must end with .png: %s" % save_path)
 	return {}
 
@@ -293,11 +294,11 @@ static func _persist_png(target: String, png_bytes: PackedByteArray) -> Dictiona
 	if not directory_path.is_empty():
 		var mkdir_error := DirAccess.make_dir_recursive_absolute(directory_path)
 		if mkdir_error != OK and mkdir_error != ERR_ALREADY_EXISTS:
-			return MCPToolkitError.fail("INTERNAL",
+			return ErrorContract.fail("INTERNAL",
 				"could not create %s (err %d)" % [directory_path, mkdir_error])
 	var file := FileAccess.open(target, FileAccess.WRITE)
 	if file == null:
-		return MCPToolkitError.fail("INTERNAL",
+		return ErrorContract.fail("INTERNAL",
 			"could not open %s for writing (err %d)" % [target, FileAccess.get_open_error()])
 	file.store_buffer(png_bytes)
 	file.close()

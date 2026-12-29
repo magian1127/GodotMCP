@@ -5,6 +5,7 @@ extends RefCounted
 ## 服务器(模式 A)与运行时自动加载(模式 B)共享,因此保持对导出友好 —
 ## 不含编辑器符号,只有 WebSocketPeer / JSON / MCPToolkitError。
 
+const ErrorContract := preload("res://addons/godot_mcp_toolkit/contract/mcp_toolkit_error.gd")
 const JSONRPC_VERSION := "2.0"
 
 
@@ -20,7 +21,7 @@ static func send_result(peer: WebSocketPeer, id, result, log_prefix: String) -> 
 		"id": id,
 		"result": result,
 	}
-	response = MCPToolkitError.guard_response_size(response, peer.outbound_buffer_size)
+	response = ErrorContract.guard_response_size(response, peer.outbound_buffer_size)
 	var send_err := peer.send_text(JSON.stringify(response))
 	if send_err != OK:
 		push_warning("%s send_text failed for id %s (err %d) - response not delivered" % [log_prefix, str(id), send_err])
