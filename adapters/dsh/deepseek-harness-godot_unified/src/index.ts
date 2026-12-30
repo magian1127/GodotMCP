@@ -549,7 +549,14 @@ export function apply(ctx: HostContext, config: Record<string, unknown> = {}): v
         : (cachedEndpoint(dist) ?? await waitEndpointFor(dist))
 
       const agentCtx = agent.ctx
-      if (agentCtx === undefined || typeof agentCtx.plugin !== 'function') return
+      const mountPlugin = agentCtx === undefined
+        ? undefined
+        : typeof agentCtx.use === 'function'
+          ? agentCtx.use
+          : typeof agentCtx.plugin === 'function'
+            ? agentCtx.plugin
+            : undefined
+      if (agentCtx === undefined || mountPlugin === undefined) return
 
       let mountConfig: GodotMcpConfig
       try {
@@ -592,7 +599,7 @@ export function apply(ctx: HostContext, config: Record<string, unknown> = {}): v
 
       let fiber: PluginFiberShape
       try {
-        fiber = agentCtx.plugin(mcpClient, mountConfig)
+        fiber = mountPlugin.call(agentCtx, mcpClient, mountConfig)
       } catch (error) {
         warn(`[${PKG}] 挂载 Godot MCP 失败,本会话没有工具(错误类型: ${errorName(error)})`)
         return
@@ -709,13 +716,13 @@ export function apply(ctx: HostContext, config: Record<string, unknown> = {}): v
     if (rootMount !== undefined && rootMount.configKey === configKey) return
     disposeRootMount()
     if (!validateMountConfig(mountConfig)) return
-    const plugin = ctx.plugin
-    if (typeof plugin !== 'function') {
-      warn(`[${PKG}] host ctx 不支持 plugin():原版模式无法挂载 Godot MCP`)
+    const mountPlugin = typeof ctx.use === 'function' ? ctx.use : ctx.plugin
+    if (typeof mountPlugin !== 'function') {
+      warn(`[${PKG}] host ctx 不支持 use()/plugin():原版模式无法挂载 Godot MCP`)
       return
     }
     try {
-      rootMount = { configKey, fiber: plugin.call(ctx, mcpClient, mountConfig) }
+      rootMount = { configKey, fiber: mountPlugin.call(ctx, mcpClient, mountConfig) }
     } catch (error) {
       warn(`[${PKG}] 原版模式挂载 Godot MCP 失败(错误类型: ${errorName(error)})`)
     }

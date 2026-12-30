@@ -2,6 +2,13 @@
 
 中文 | [English](release.en.md)
 
+## 兼容适配：DSH 0.4.1-alpha.1（版本门禁 + `tool-cua` 补齐 + `ctx.use()` 对齐）（0.6.4）
+
+- **变更**：`engines.dsh` 抬到 `>=0.4.1-alpha.1 <0.5.0-0`（含 0.4.1 新增的 `@deepseek-ai/dsh-tool-cua`，旧 0.4.0 宿主装入会使 preset 变 broken，必须由门禁拦下）。
+- **preset 对齐**：补齐 0.4.1 shipped `standard.patch.yml` 新增的 `tool-cua`（`exposedTool: cua_run_code`），保持原生逐工具调用模式，并刻意不加 `availability: legacy` 使 Godot 模式保持默认可见；`src/tests/preset-patch.test.mts` 新增双向守护断言。
+- **Cordis API 对齐**：`src/index.ts` 与 `src/types.ts` 挂载点优先调用 `ctx.use()`（0.4.1 取代已弃用的 `ctx.plugin()`），保留 `plugin()` 回退；同步 `src/constants.ts` 回退版本号。
+- **验证**：`npm run typecheck` / `npm test` / `npm run verify` 与官方门禁正负向验证见工作区 `docs/upgrade-dsh-041.md`。
+
 ## 兼容适配：DSH 0.4.0-alpha.1（版本门禁 + preset 复核）（0.6.3）
 
 - **变更**：`engines.dsh` 抬到 `>=0.4.0-alpha.1 <0.5.0-0`。旧上界 `<0.4.0-0` 会让 0.4.0-alpha.1 在 profile 启动时整包被跳过。

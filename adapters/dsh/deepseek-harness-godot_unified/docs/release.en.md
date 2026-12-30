@@ -2,6 +2,13 @@
 
 [中文](release.md) | English
 
+## Compatibility adaptation: DSH 0.4.1-alpha.1 (version gate + `tool-cua` + `ctx.use()`) (0.6.4)
+
+- `engines.dsh` is now `>=0.4.1-alpha.1 <0.5.0-0` (required because `@deepseek-ai/dsh-tool-cua` is new in 0.4.1 and would mark `preset-godot` broken on 0.4.0).
+- **Preset alignment**: adds `tool-cua` (`exposedTool: cua_run_code`) matching shipped 0.4.1 `standard.patch.yml` while staying on native tool calls and intentionally omitting `availability: legacy` so Godot stays visible by default; guarded by `src/tests/preset-patch.test.mts`.
+- **Cordis API alignment**: host and agent-scope mounts now prefer `ctx.use()` with `plugin()` fallback, and `src/constants.ts` fallback version is synced.
+- Verified: `npm run typecheck` / `npm test` / `npm run verify` and official version-gate positive/negative checks are recorded in workspace `docs/upgrade-dsh-041.md`.
+
 ## Compatibility adaptation: DSH 0.4.0-alpha.1 (version gate + preset re-check) (0.6.3)
 
 - `engines.dsh` is now `>=0.4.0-alpha.1 <0.5.0-0`. The old upper bound `<0.4.0-0` skipped the whole bundle at profile startup on 0.4.0-alpha.1.

@@ -32,7 +32,8 @@ export interface HostContext {
   get(service: string): unknown
   effect(disposer: () => Disposer | void, label?: string): void
   on(event: string, listener: (payload: unknown) => void): void
-  /** 挂载一个 Cordis 插件(默认挂进当前作用域;agent.ctx 上即该会话作用域)。 */
+  /** 挂载一个 Cordis 插件(DSH 0.4.1 起推荐 use()，plugin() 为已弃用兼容别名)。 */
+  use?(plugin: unknown, config?: unknown): PluginFiberShape
   plugin?(plugin: unknown, config?: unknown): PluginFiberShape
   /** Cordis 延迟注入(webServer 等服务就绪时回调;不可用时回退直接装配)。 */
   inject?(deps: string[], callback: (ctx: HostContext) => void): void
@@ -50,6 +51,7 @@ export interface WebServerServiceShape {
 
 /** agent scope 上下文:挂载点 + scoped systemPrompt。 */
 export interface AgentContextShape {
+  use?(plugin: unknown, config?: unknown): PluginFiberShape
   plugin?(plugin: unknown, config?: unknown): PluginFiberShape
   systemPrompt?: SystemPromptService
   get?(name: string): unknown

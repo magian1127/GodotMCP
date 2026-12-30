@@ -194,3 +194,14 @@ test('preset 声明 order,与 standard 同档(选择器排序稳定)', () => {
   const row = presetRowText()
   assert.match(row, /^\s+order: 1\s*$/m, 'config.order 为 1')
 })
+
+test('preset 跟随 DSH 0.4.1 挂载 tool-cua 且不误加 availability: legacy', () => {
+  // DSH 0.4.1 (cua-preset-tools) 起原生电脑操作由各 preset 显式挂载 @deepseek-ai/dsh-tool-cua；
+  // 本 preset 保持原生逐工具调用模式（对齐 standard.patch.yml），因此暴露 cua_run_code。
+  // 同时不得照抄 standard 的 availability: legacy，否则 Godot 模式默认不会显示在选择器中。
+  const codeRow = presetRowText().split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
+  assert.ok(codeRow.includes('- id: tool-cua'), 'tool-cua 行 id 在场')
+  assert.ok(codeRow.includes("name: '@deepseek-ai/dsh-tool-cua'"), 'tool-cua 模块名在场')
+  assert.ok(codeRow.includes('exposedTool: cua_run_code'), 'tool-cua 配置 exposedTool: cua_run_code 在场')
+  assert.ok(!/^\s+availability:\s*legacy\s*$/m.test(codeRow), '不得声明 availability: legacy 隐藏 Godot 模式')
+})
